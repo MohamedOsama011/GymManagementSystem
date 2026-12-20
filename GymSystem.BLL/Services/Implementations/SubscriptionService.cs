@@ -2,16 +2,19 @@ using GymSystem.BLL.Services.Interfaces;
 using GymSystem.DAL.UnitOfWork.Interfaces;
 using GymSystem.Models.DTOs;
 using GymSystem.Models.Entities;
+using Microsoft.Extensions.Logging;
 
 namespace GymSystem.BLL.Services.Implementations
 {
     public class SubscriptionService : ISubscriptionService
     {
         private readonly IUnitOfWork _uow;
+        private readonly ILogger<SubscriptionService> _logger;
 
-        public SubscriptionService(IUnitOfWork uow)
+        public SubscriptionService(IUnitOfWork uow, ILogger<SubscriptionService> logger)
         {
             _uow = uow;
+            _logger = logger;
         }
 
         public async Task<PagedResultDto<SubscriptionDto>> GetAllAsync(int page = 1, int pageSize = 10)
@@ -64,12 +67,19 @@ namespace GymSystem.BLL.Services.Implementations
             var member = await _uow.Members.GetByIdAsync(dto.MemberId);
             if (member == null)
             {
+                _logger.LogWarning(
+                    "Subscription assignment failed: member {MemberId} not found",
+                    dto.MemberId);
                 throw new ArgumentException("Member not found.", nameof(dto.MemberId));
             }
 
             var plan = await _uow.MembershipPlans.GetByIdAsync(dto.PlanId);
             if (plan == null)
             {
+                _logger.LogWarning(
+                    "Subscription assignment failed: plan {PlanId} not found for member {MemberId}",
+                    dto.PlanId,
+                    dto.MemberId);
                 throw new ArgumentException("Plan not found.", nameof(dto.PlanId));
             }
 
@@ -92,6 +102,21 @@ namespace GymSystem.BLL.Services.Implementations
 
             await _uow.Subscriptions.AddAsync(subscription);
             await _uow.SaveChangesAsync();
+
+            if (activeSubscription != null)
+            {
+                _logger.LogInformation(
+                    "Previous active subscription {PreviousSubscriptionId} expired for member {MemberId}",
+                    activeSubscription.Id,
+                    dto.MemberId);
+            }
+
+            _logger.LogInformation(
+                "Subscription {SubscriptionId} assigned to member {MemberId} on plan {PlanId} until {EndDate:yyyy-MM-dd}",
+                subscription.Id,
+                dto.MemberId,
+                dto.PlanId,
+                subscription.EndDate);
         }
 
         public async Task<IEnumerable<SubscriptionDto>> GetExpiringSoonAsync(int daysAhead = 7)

@@ -1,24 +1,41 @@
-﻿namespace GymSystem.Web.Services
+﻿using Microsoft.Extensions.Logging;
+
+namespace GymSystem.Web.Services
 {
     public class PhotoService : IPhotoService
     {
         private readonly IWebHostEnvironment _env;
+        private readonly ILogger<PhotoService> _logger;
 
         private const long MaxFileSizeBytes = 2 * 1024 * 1024;
 
         private static readonly HashSet<string> AllowedExtensions =
             new(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png", ".webp" };
 
-        public PhotoService(IWebHostEnvironment env)
+        public PhotoService(IWebHostEnvironment env, ILogger<PhotoService> logger)
         {
             _env = env;
+            _logger = logger;
         }
 
         public async Task<string> SaveAsync(IFormFile file, string folder)
         {
-            ValidateFile(file);
-
-            var extension = await DetectImageExtensionAsync(file);
+            string extension;
+            try
+            {
+                ValidateFile(file);
+                extension = await DetectImageExtensionAsync(file);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning(
+                    "Photo upload rejected: {Reason} (FileName: {FileName}, ContentType: {ContentType}, SizeBytes: {SizeBytes})",
+                    ex.Message,
+                    file.FileName,
+                    file.ContentType,
+                    file.Length);
+                throw;
+            }
 
             var uploadFolder = Path.Combine(_env.WebRootPath, folder);
             Directory.CreateDirectory(uploadFolder);
@@ -49,6 +66,7 @@
 
             if (!fullPath.StartsWith(webRootWithSeparator, StringComparison.OrdinalIgnoreCase))
             {
+                _logger.LogWarning("Blocked photo deletion outside wwwroot for path {RelativePath}", relativePath);
                 return;
             }
 

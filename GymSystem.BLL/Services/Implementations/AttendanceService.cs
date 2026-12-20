@@ -2,14 +2,20 @@
 using GymSystem.DAL.UnitOfWork.Interfaces;
 using GymSystem.Models.DTOs;
 using GymSystem.Models.Entities;
+using Microsoft.Extensions.Logging;
 
 namespace GymSystem.BLL.Services.Implementations
 {
     public class AttendanceService : IAttendanceService
     {
         private readonly IUnitOfWork _uow;
+        private readonly ILogger<AttendanceService> _logger;
 
-        public AttendanceService(IUnitOfWork uow) => _uow = uow;
+        public AttendanceService(IUnitOfWork uow, ILogger<AttendanceService> logger)
+        {
+            _uow = uow;
+            _logger = logger;
+        }
 
         public async Task<IEnumerable<AttendanceRecordDto>> GetTodayAsync()
         {
@@ -53,35 +59,55 @@ namespace GymSystem.BLL.Services.Implementations
         {
             var member = await _uow.Members.GetByIdAsync(memberId);
             if (member == null)
+            {
+                _logger.LogWarning("Check-in failed: member {MemberId} not found", memberId);
                 return new CheckInResultDto
                 {
                     Success = false,
                     Message = "Member not found"
                 };
+            }
 
             var openCheckIn = await _uow.Attendance.GetOpenCheckInAsync(memberId);
             if (openCheckIn != null)
+            {
+                _logger.LogWarning(
+                    "Check-in failed: member {MemberId} already checked in at {CheckInTime:HH:mm}",
+                    memberId,
+                    openCheckIn.CheckInTime);
                 return new CheckInResultDto
                 {
                     Success = false,
                     Message = $"Member already checked in at {openCheckIn.CheckInTime:hh:mm tt}"
                 };
+            }
 
             var activeSubscription = await _uow.Subscriptions.GetActiveSubscriptionAsync(memberId);
             if (activeSubscription == null || activeSubscription.EndDate.Date < DateTime.Today)
+            {
+                _logger.LogWarning(
+                    "Check-in failed: member {MemberId} has no active subscription",
+                    memberId);
                 return new CheckInResultDto
                 {
                     Success = false,
                     Message = "Member membership is not active"
                 };
+            }
 
-            await _uow.Attendance.AddAsync(new AttendanceRecord
+            var record = new AttendanceRecord
             {
                 MemberId = memberId,
                 CheckInTime = DateTime.Now
-            });
+            };
 
+            await _uow.Attendance.AddAsync(record);
             await _uow.SaveChangesAsync();
+
+            _logger.LogInformation(
+                "Attendance check-in recorded: member {MemberId}, attendance {AttendanceId}",
+                memberId,
+                record.Id);
 
             return new CheckInResultDto
             {
@@ -95,24 +121,41 @@ namespace GymSystem.BLL.Services.Implementations
             var record = await _uow.Attendance.GetByIdAsync(attendanceId);
 
             if (record == null)
+            {
+                _logger.LogWarning(
+                    "Check-out failed: attendance record {AttendanceId} not found",
+                    attendanceId);
                 return new CheckInResultDto
                 {
                     Success = false,
                     Message = "Attendance record not found"
                 };
+            }
 
             if (record.CheckOutTime != null)
+            {
+                _logger.LogWarning(
+                    "Check-out failed: attendance record {AttendanceId} already checked out at {CheckOutTime:HH:mm}",
+                    attendanceId,
+                    record.CheckOutTime);
                 return new CheckInResultDto
                 {
                     Success = false,
                     Message = $"Already checked out at {record.CheckOutTime:hh:mm tt}"
                 };
+            }
 
             record.CheckOutTime = DateTime.Now;
             _uow.Attendance.Update(record);
             await _uow.SaveChangesAsync();
 
             var duration = (record.CheckOutTime.Value - record.CheckInTime).TotalMinutes;
+
+            _logger.LogInformation(
+                "Attendance check-out recorded: member {MemberId}, attendance {AttendanceId}, duration {DurationMinutes:0.0} minutes",
+                record.MemberId,
+                attendanceId,
+                duration);
 
             return new CheckInResultDto
             {

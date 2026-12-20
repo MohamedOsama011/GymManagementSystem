@@ -2,16 +2,21 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 
 namespace GymSystem.Web.Controllers
 {
     public class AccountController : Controller
     {
         private readonly SignInManager<IdentityUser> _signInManager;
+        private readonly ILogger<AccountController> _logger;
 
-        public AccountController(SignInManager<IdentityUser> signInManager)
+        public AccountController(
+            SignInManager<IdentityUser> signInManager,
+            ILogger<AccountController> logger)
         {
             _signInManager = signInManager;
+            _logger = logger;
         }
 
         [HttpGet]
@@ -48,6 +53,9 @@ namespace GymSystem.Web.Controllers
 
             if (result.IsLockedOut)
             {
+                _logger.LogWarning(
+                    "Account locked out after repeated failed sign-in attempts for {Email}",
+                    model.Email);
                 ModelState.AddModelError(string.Empty, "Too many failed attempts. Please try again in a few minutes.");
                 return View(model);
             }

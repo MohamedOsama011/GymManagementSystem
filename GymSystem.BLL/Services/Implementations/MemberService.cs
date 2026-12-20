@@ -2,16 +2,19 @@
 using GymSystem.DAL.UnitOfWork.Interfaces;
 using GymSystem.Models.DTOs;
 using GymSystem.Models.Entities;
+using Microsoft.Extensions.Logging;
 
 namespace GymSystem.BLL.Services.Implementations
 {
     public class MemberService : IMemberService
     {
         private readonly IUnitOfWork _uow;
+        private readonly ILogger<MemberService> _logger;
 
-        public MemberService(IUnitOfWork uow)
+        public MemberService(IUnitOfWork uow, ILogger<MemberService> logger)
         {
             _uow = uow;
+            _logger = logger;
         }
 
         public async Task<PagedResultDto<MemberDTO>> GetAllAsync(string? search, int page = 1, int pageSize = 8)
@@ -53,6 +56,8 @@ namespace GymSystem.BLL.Services.Implementations
 
             await _uow.Members.AddAsync(member);
             await _uow.SaveChangesAsync();
+
+            _logger.LogInformation("Member {MemberId} created", member.Id);
         }
 
         public async Task UpdateAsync(MemberUpdateDTO dto)
@@ -60,6 +65,7 @@ namespace GymSystem.BLL.Services.Implementations
             var member = await _uow.Members.GetByIdAsync(dto.Id);
             if (member == null)
             {
+                _logger.LogWarning("Member {MemberId} not found for update", dto.Id);
                 return;
             }
 
@@ -72,6 +78,8 @@ namespace GymSystem.BLL.Services.Implementations
 
             _uow.Members.Update(member);
             await _uow.SaveChangesAsync();
+
+            _logger.LogInformation("Member {MemberId} updated", member.Id);
         }
 
         public async Task DeleteAsync(int id)
@@ -81,6 +89,12 @@ namespace GymSystem.BLL.Services.Implementations
             {
                 _uow.Members.Delete(member);
                 await _uow.SaveChangesAsync();
+
+                _logger.LogInformation("Member {MemberId} deleted", id);
+            }
+            else
+            {
+                _logger.LogWarning("Member {MemberId} not found for deletion", id);
             }
         }
 

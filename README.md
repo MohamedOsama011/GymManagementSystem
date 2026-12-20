@@ -15,6 +15,7 @@ A gym management web application built with **ASP.NET Core 8 MVC**, **Entity Fra
 - **Authentication & Authorization** — ASP.NET Core Identity with role-based access (`Admin`), lockout after repeated failed sign-ins, and role-aware sidebar navigation.
 - **Photo Uploads** — JPG, PNG, and WebP uploads validated by file signature (magic bytes), size limit (2 MB), and safe deletion restricted to `wwwroot`.
 - **Automatic migration & seeding** — pending EF Core migrations are applied on startup, followed by roles, the admin account, lookup data, and optional demo data.
+- **Structured Logging** — Serilog writes readable console logs and daily rolling log files (`logs/gym-YYYYMMDD.log`, kept for 14 days), with enriched HTTP request logs (method, path, status code, elapsed time, authenticated user), structured business-event logs, and configurable levels.
 
 ---
 
@@ -26,6 +27,7 @@ A gym management web application built with **ASP.NET Core 8 MVC**, **Entity Fra
 | ORM | Entity Framework Core 8 |
 | Database | SQL Server (LocalDB / SQL Server Express) |
 | Authentication | ASP.NET Core Identity |
+| Logging | Serilog (Console + rolling file sinks, request logging) |
 | Frontend | Razor views, Bootstrap 5, Bootstrap Icons, jQuery Validation |
 | Fonts | Lexend & Manrope (Google Fonts) |
 
@@ -46,7 +48,7 @@ GymManagementSystem.sln
 - **Models** contains only domain entities and data-transfer objects.
 - **DAL** owns persistence: `AppDbContext`, migrations, generic and specialized repositories, and the Unit of Work.
 - **BLL** contains service interfaces and implementations with all business rules (subscription expiry, pagination, validation helpers).
-- **Web** is the presentation layer: controllers depend on BLL interfaces, views use dedicated view models, and `Program.cs` wires up DI, Identity, and startup migration/seeding.
+- **Web** is the presentation layer: controllers depend on BLL interfaces, views use dedicated view models, and `Program.cs` wires up DI, Identity, Serilog, and startup migration/seeding.
 
 ---
 
@@ -72,8 +74,9 @@ GymSystem.Web/
 ├── Views/                # Razor views (Shared/_Layout, Account/Login, feature folders)
 ├── Services/             # PhotoService
 ├── wwwroot/              # CSS, JS, local Bootstrap/jQuery, uploaded images
-├── Program.cs            # DI, Identity, cookie config, migrate + seed on startup
-├── appsettings.json      # Base configuration (LocalDB connection, SeedDemoData = false)
+├── logs/                 # Daily rolling log files (generated at runtime, git-ignored)
+├── Program.cs            # DI, Identity, Serilog + request logging, migrate + seed on startup
+├── appsettings.json      # Base configuration (LocalDB connection, Serilog, SeedDemoData = false)
 └── appsettings.Development.json  # Development admin credentials + demo seeding
 ```
 
@@ -156,6 +159,19 @@ Set `SeedDemoData` to `false` (or leave it unset in `appsettings.json`) to start
 | `ConnectionStrings:DefaultConnection` | SQL Server connection string | LocalDB `GymManagementDB` |
 | `SeedAdmin:Email` / `SeedAdmin:Password` | Admin account created on first run | Not set in base; demo creds in Development |
 | `SeedDemoData` | Seed sample gym data when database is empty | `false` (`true` in Development) |
+| `Serilog` | Log levels, sinks, templates, and rolling-file retention | Console + daily rolling file `logs/gym-.log` |
+
+---
+
+## Logging
+
+Logging is configured through Serilog in `GymSystem.Web/appsettings.json`:
+
+- **Console sink** — readable output for development (`[HH:mm:ss LEVEL] SourceContext: Message`).
+- **File sink** — rolling daily files under `GymSystem.Web/logs/` (`gym-YYYYMMDD.log`), retained for 14 days with a 10 MB size limit per file. The `logs/` folder is git-ignored.
+- **Request logging** — every MVC request logs method, path, status code, elapsed time, host, scheme, and the authenticated user when signed in. Static files are served before the middleware and are not logged; requests taking longer than 500 ms or returning 5xx are logged at Warning/Error.
+- **Business events** — key actions such as creating/updating/deleting members, assigning subscriptions, attendance check-in/check-out, rejected photo uploads, and account lockouts are logged with structured properties (e.g. `MemberId`, `SubscriptionId`, `AttendanceId`).
+- **Levels** — `Microsoft` logs are filtered at `Warning` (with host lifetime messages at `Information`), and EF Core SQL command logs at `Warning` to keep output focused.
 
 ---
 
@@ -188,9 +204,8 @@ Set `SeedDemoData` to `false` (or leave it unset in `appsettings.json`) to start
 
 ## Future Improvements
 
-- Automated unit and integration tests (xUnit) for services and repositories
-- Trainer role login: dedicated trainer portal using the existing `Trainer` role
-- Subscription renewal reminders and email notifications
-- Attendance reports export (CSV/PDF)
-- Docker Compose setup for SQL Server + app
-- CI pipeline with build, tests, and code analysis
+- Background jobs with Hangfire for subscription expiry processing and renewal reminders
+- Real-time dashboard updates and live check-in notifications using SignalR
+- Expanded role-based workflows (Admin, Receptionist, Trainer) with dedicated views
+- Email notifications for upcoming subscription expiry
+- Attendance and subscription reports export (CSV/PDF)
