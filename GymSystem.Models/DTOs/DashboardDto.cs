@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -23,15 +23,15 @@ namespace GymSystem.Models.DTOs
     public class ExpiringSubscriptionDto
     {
         public int MemberId { get; set; }
-        public string MemberName { get; set; }
-        public string PlanName { get; set; }
+        public string MemberName { get; set; } = string.Empty;
+        public string PlanName { get; set; } = string.Empty;
         public DateTime EndDate { get; set; }
     }
 
     public class TodayAttendanceDto
     {
         public int AttendanceId { get; set; }
-        public string MemberName { get; set; }
+        public string MemberName { get; set; } = string.Empty;
         public DateTime CheckInTime { get; set; }
         public DateTime? CheckOutTime { get; set; }
     }

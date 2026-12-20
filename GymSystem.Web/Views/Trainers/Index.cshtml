@@ -88,14 +88,6 @@
             margin: 0;
         }
 
-        .trainer-rating {
-            font-family: var(--font-display);
-            font-weight: 700;
-            font-size: 0.95rem;
-            color: var(--primary);
-            white-space: nowrap;
-        }
-
         .role-badge {
             display: inline-flex;
             align-items: center;
@@ -237,6 +229,21 @@
 
 <div class="container-fluid py-4">
 
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-4 border-0 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-4 border-0 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
     @* Header *@
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-end gap-3 mb-5">
         <div>
@@ -317,7 +324,7 @@
                             </div>
                         </div>
 
-                        @* Header: photo + name + rating *@
+                        @* Header: photo + name *@
                         <div class="d-flex gap-3 mb-3 pe-4">
                             <div class="trainer-photo-wrap">
                                 @if (!string.IsNullOrWhiteSpace(photoUrl))
@@ -329,15 +336,10 @@
                                     <div class="trainer-photo-fallback">@fallbackInitial</div>
                                 }
                                 <span class="status-dot @(item.IsActive ? "status-dot--active" : "status-dot--away")"
-                                      title="@(item.IsActive ? "Active" : "Away")"></span>
+                                      title="@(item.IsActive ? "Active" : "No classes or members yet")"></span>
                             </div>
                             <div class="flex-grow-1 min-width-0">
-                                <div class="d-flex justify-content-between align-items-start gap-2">
-                                    <h3 class="trainer-name text-truncate">@item.FullName</h3>
-                                    <span class="trainer-rating">
-                                        <i class="bi bi-star-fill me-1"></i>@item.Rating.ToString("0.0")
-                                    </span>
-                                </div>
+                                <h3 class="trainer-name text-truncate">@item.FullName</h3>
                                 <div class="d-flex flex-wrap gap-2 mt-2">
                                     <span class="role-badge">@item.RoleBadgeText</span>
                                     <span class="specialty-badge" style="background-color: @(specColor)12; color: @specColor;">

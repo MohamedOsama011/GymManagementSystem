@@ -8,23 +8,25 @@ namespace GymSystem.Web.Controllers
     public class AccountController : Controller
     {
         private readonly SignInManager<IdentityUser> _signInManager;
-        private readonly UserManager<IdentityUser> _userManager;
 
-        public AccountController(SignInManager<IdentityUser> signInManager, UserManager<IdentityUser> userManager)
+        public AccountController(SignInManager<IdentityUser> signInManager)
         {
             _signInManager = signInManager;
-            _userManager = userManager;
         }
+
         [HttpGet]
         [AllowAnonymous]
         public IActionResult Login(string? returnUrl = null)
         {
             if (_signInManager.IsSignedIn(User))
-                return RedirectToAction("Index", "Members");
+            {
+                return RedirectToAction("Index", "Dashboard");
+            }
 
             ViewData["ReturnUrl"] = returnUrl;
             return View();
         }
+
         // POST /Account/Login
         [HttpPost]
         [AllowAnonymous]
@@ -34,29 +36,36 @@ namespace GymSystem.Web.Controllers
             ViewData["ReturnUrl"] = returnUrl;
 
             if (!ModelState.IsValid)
+            {
                 return View(model);
+            }
 
             var result = await _signInManager.PasswordSignInAsync(
                 model.Email,
                 model.Password,
                 model.RememberMe,
-                lockoutOnFailure: false);
+                lockoutOnFailure: true);
+
+            if (result.IsLockedOut)
+            {
+                ModelState.AddModelError(string.Empty, "Too many failed attempts. Please try again in a few minutes.");
+                return View(model);
+            }
 
             if (result.Succeeded)
             {
-                var user = await _userManager.FindByEmailAsync(model.Email);
-                var roles = await _userManager.GetRolesAsync(user!);
-
                 if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+                {
                     return Redirect(returnUrl);
+                }
 
-                return roles.Contains("Admin")
-                    ? RedirectToAction("Index", "Members")
-                    : RedirectToAction("Index", "Home");
+                return RedirectToAction("Index", "Dashboard");
             }
+
             ModelState.AddModelError(string.Empty, "Invalid email or password.");
             return View(model);
         }
+
         // POST /Account/Logout
         [HttpPost]
         [ValidateAntiForgeryToken]

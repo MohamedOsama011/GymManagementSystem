@@ -18,12 +18,4 @@ namespace GymSystem.BLL.Services.Interfaces
         Task<CheckInResultDto> CheckOutAsync(int attendanceId); 
         Task<AttendanceStatsDto> GetStatsAsync(int? memberId = null); 
     }
-    public class AttendanceStatsDto
-    {
-        public int TotalCheckIns { get; set; }
-        public int ActiveMembers { get; set; } 
-        public double AverageDurationMinutes { get; set; }
-        public DateTime? BusiestDay { get; set; }
-        public int PeakHour { get; set; }
-    }
 }

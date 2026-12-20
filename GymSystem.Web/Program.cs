@@ -6,7 +6,6 @@ using GymSystem.DAL.UnitOfWork.Interfaces;
 using GymSystem.Web.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using System.Net;
 
 namespace GymSystem.Web
 {
@@ -19,20 +18,24 @@ namespace GymSystem.Web
             // Add services to the container.
             builder.Services.AddControllersWithViews();
 
-            //DataBase
+            // DataBase
             builder.Services.AddDbContext<AppDbContext>(options =>
-            options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+                options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
             // Identity
             builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
-            {
-                options.Password.RequireDigit = true;
-                options.Password.RequiredLength = 8;
-                options.Password.RequireNonAlphanumeric = false;
-                options.Password.RequireUppercase = false;
-            })
-            .AddEntityFrameworkStores<AppDbContext>()
-            .AddDefaultTokenProviders();
+                {
+                    options.Password.RequireDigit = true;
+                    options.Password.RequiredLength = 8;
+                    options.Password.RequireNonAlphanumeric = false;
+                    options.Password.RequireUppercase = false;
+                    options.User.RequireUniqueEmail = true;
+                    options.Lockout.MaxFailedAccessAttempts = 5;
+                    options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+                    options.Lockout.AllowedForNewUsers = true;
+                })
+                .AddEntityFrameworkStores<AppDbContext>()
+                .AddDefaultTokenProviders();
 
             // Cookie settings
             builder.Services.ConfigureApplicationCookie(options =>
@@ -41,6 +44,7 @@ namespace GymSystem.Web
                 options.AccessDeniedPath = "/Account/AccessDenied";
                 options.ExpireTimeSpan = TimeSpan.FromHours(8);
                 options.Cookie.HttpOnly = true;
+                options.Cookie.SameSite = SameSiteMode.Lax;
             });
 
             builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -51,8 +55,6 @@ namespace GymSystem.Web
             builder.Services.AddScoped<IAttendanceService, AttendanceService>();
             builder.Services.AddScoped<IDashboardService, DashboardService>();
             builder.Services.AddScoped<IPhotoService, PhotoService>();
-
-
 
             var app = builder.Build();
 
@@ -76,14 +78,35 @@ namespace GymSystem.Web
                 name: "default",
                 pattern: "{controller=Home}/{action=Index}/{id?}");
 
-            // Data Seeding
+            // Apply pending migrations and seed the database on startup.
             using (var scope = app.Services.CreateScope())
             {
                 var services = scope.ServiceProvider;
-                var context = services.GetRequiredService<AppDbContext>();
-                var userManager = services.GetRequiredService<UserManager<IdentityUser>>();
-                var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
-                await DbSeeder.SeedAsync(context, userManager, roleManager);
+                var logger = services.GetRequiredService<ILogger<Program>>();
+
+                try
+                {
+                    var context = services.GetRequiredService<AppDbContext>();
+                    await context.Database.MigrateAsync();
+
+                    var userManager = services.GetRequiredService<UserManager<IdentityUser>>();
+                    var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
+                    var seedSection = builder.Configuration.GetSection("SeedAdmin");
+
+                    await DbSeeder.SeedAsync(
+                        context,
+                        userManager,
+                        roleManager,
+                        seedSection["Email"],
+                        seedSection["Password"],
+                        builder.Configuration.GetValue<bool>("SeedDemoData"),
+                        logger);
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "An error occurred while migrating or seeding the database.");
+                    throw;
+                }
             }
 
             app.Run();

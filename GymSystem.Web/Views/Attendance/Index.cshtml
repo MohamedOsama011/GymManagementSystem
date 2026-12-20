@@ -2,7 +2,7 @@
 
 @{
     ViewData["Title"] = "Today's Attendance";
-    var stats = ViewBag.Stats as GymSystem.BLL.Services.Interfaces.AttendanceStatsDto;
+    var stats = ViewBag.Stats as GymSystem.Models.DTOs.AttendanceStatsDto;
     var todayLabel = DateTime.Now.ToString("dddd, MMMM d, yyyy");
     var isFiltered = ViewBag.FromDate != null || ViewBag.ToDate != null || ViewBag.MemberId != null;
     var recordCount = Model.Count();

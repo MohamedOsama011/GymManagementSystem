@@ -20,7 +20,7 @@ namespace GymSystem.Models.DTOs
 
         public string? Phone { get; set; }
 
-        public DateTime? DateOfBirth { get; set; }
+        public DateTime DateOfBirth { get; set; }
         public string? PhotoPath { get; set; }
         public int? TrainerId { get; set; }
     }

@@ -10,6 +10,7 @@ namespace GymSystem.Web.Controllers
     [Authorize(Roles = "Admin")]
     public class SubscriptionsController : Controller
     {
+        private const int PageSize = 10;
         private readonly ISubscriptionService _subscriptionService;
 
         public SubscriptionsController(ISubscriptionService subscriptionService)
@@ -18,22 +19,31 @@ namespace GymSystem.Web.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(int page = 1)
         {
-            var subscriptions = await _subscriptionService.GetAllAsync();
+            var result = await _subscriptionService.GetAllAsync(page, PageSize);
             ViewBag.PageTitle = "All Subscriptions";
             ViewBag.PageSubtitle = "Complete subscription history and current status";
-            return View(subscriptions);
+            ViewBag.IsPaged = true;
+            return View(result);
         }
 
         [HttpGet]
         public async Task<IActionResult> ExpiringSoon(int daysAhead = 7)
         {
-            var subscriptions = await _subscriptionService.GetExpiringSoonAsync(daysAhead);
+            var subscriptions = (await _subscriptionService.GetExpiringSoonAsync(daysAhead)).ToList();
             ViewBag.PageTitle = $"Subscriptions expiring in the next {daysAhead} days";
             ViewBag.PageSubtitle = "Subscriptions approaching renewal";
             ViewBag.DaysAhead = daysAhead;
-            return View("Index", subscriptions);
+            ViewBag.IsPaged = false;
+
+            return View("Index", new PagedResultDto<SubscriptionDto>
+            {
+                Items = subscriptions,
+                Page = 1,
+                PageSize = subscriptions.Count,
+                TotalCount = subscriptions.Count
+            });
         }
 
         [HttpGet]
@@ -63,18 +73,33 @@ namespace GymSystem.Web.Controllers
                 return View(ApplySelection(ToViewModel(dto), model));
             }
 
-            await _subscriptionService.AssignAsync(new SubscriptionAssignRequestDto
+            try
             {
-                MemberId = model.MemberId,
-                PlanId = model.SelectedPlanId,
-                StartDate = model.StartDate
-            });
+                await _subscriptionService.AssignAsync(new SubscriptionAssignRequestDto
+                {
+                    MemberId = model.MemberId,
+                    PlanId = model.SelectedPlanId,
+                    StartDate = model.StartDate
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                ModelState.AddModelError(string.Empty, ex.Message);
+                var dto = await _subscriptionService.GetAssignAsync(model.MemberId);
+                if (dto == null)
+                {
+                    return NotFound();
+                }
 
+                return View(ApplySelection(ToViewModel(dto), model));
+            }
+
+            TempData["Success"] = $"Subscription assigned for {model.MemberName}.";
             return RedirectToAction(nameof(Index));
         }
 
         private static SubscriptionAssignViewModel ToViewModel(SubscriptionAssignDto dto)
-            => new SubscriptionAssignViewModel
+            => new()
             {
                 MemberId = dto.MemberId,
                 MemberName = dto.MemberName,

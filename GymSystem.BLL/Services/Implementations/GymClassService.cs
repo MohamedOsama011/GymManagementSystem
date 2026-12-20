@@ -124,7 +124,7 @@ namespace GymSystem.BLL.Services.Implementations
             _uow.GymClasses.Delete(gymClass);
             await _uow.SaveChangesAsync();
         }
-        public async Task<GymClassDetailsDto> GetDetailsAsync(int id)
+        public async Task<GymClassDetailsDto?> GetDetailsAsync(int id)
         {
             var gymClass = await _uow.GymClasses.GetWithDetailsAsync(id);
 
@@ -148,9 +148,9 @@ namespace GymSystem.BLL.Services.Implementations
             {
                 Id = gymClass.Id,
                 Name = gymClass.Name,
-                TrainerName = gymClass.Trainer?.FullName,
+                TrainerName = gymClass.Trainer?.FullName ?? string.Empty,
                 TrainerPhotoPath = gymClass.Trainer?.PhotoPath,
-                CategoryName = gymClass.Category?.Name,
+                CategoryName = gymClass.Category?.Name ?? string.Empty,
                 StartTime = gymClass.StartTime,
                 EndTime = gymClass.EndTime,
                 Capacity = gymClass.Capacity,
@@ -158,8 +158,8 @@ namespace GymSystem.BLL.Services.Implementations
                 EnrolledMembers = gymClass.ClassEnrollments.Select(ce => new EnrolledMemberDto
                 {
                     MemberId = ce.MemberId,
-                    MemberName = ce.Member?.FullName,
-                    MemberEmail = ce.Member?.Email,
+                    MemberName = ce.Member?.FullName ?? string.Empty,
+                    MemberEmail = ce.Member?.Email ?? string.Empty,
                     MemberPhotoPath = ce.Member?.PhotoPath,
                     EnrolledAt = ce.EnrolledAt
                 }).ToList(),

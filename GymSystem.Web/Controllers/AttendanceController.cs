@@ -1,11 +1,13 @@
 ﻿using GymSystem.BLL.Services.Interfaces;
 using GymSystem.Models.DTOs;
 using GymSystem.Web.ViewModels.Attendance;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace GymSystem.Web.Controllers
 {
+    [Authorize(Roles = "Admin")]
     public class AttendanceController : Controller
     {
         private readonly IAttendanceService _attendanceService;

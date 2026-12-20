@@ -3,7 +3,6 @@ using GymSystem.DAL.UnitOfWork.Interfaces;
 using GymSystem.Models.DTOs;
 using GymSystem.Models.Entities;
 
-
 namespace GymSystem.BLL.Services.Implementations
 {
     public class AttendanceService : IAttendanceService
@@ -32,19 +31,8 @@ namespace GymSystem.BLL.Services.Implementations
 
         public async Task<IEnumerable<AttendanceRecordDto>> GetFilteredAsync(AttendanceFilterDto filter)
         {
-            var query = await _uow.Attendance.GetAllAsync();
-
-            if (filter.MemberId.HasValue)
-                query = query.Where(a => a.MemberId == filter.MemberId.Value);
-
-            if (filter.FromDate.HasValue)
-                query = query.Where(a => a.CheckInTime.Date >= filter.FromDate.Value.Date);
-
-            if (filter.ToDate.HasValue)
-                query = query.Where(a => a.CheckInTime.Date <= filter.ToDate.Value.Date);
-
-            return query.OrderByDescending(a => a.CheckInTime)
-                       .Select(MapToDto);
+            var records = await _uow.Attendance.GetFilteredAsync(filter.FromDate, filter.ToDate, filter.MemberId);
+            return records.Select(MapToDto);
         }
 
         public async Task<CheckInDto> GetCheckInDataAsync()
@@ -133,33 +121,9 @@ namespace GymSystem.BLL.Services.Implementations
             };
         }
 
-        public async Task<AttendanceStatsDto> GetStatsAsync(int? memberId = null)
-        {
-            var records = memberId.HasValue
-                ? await _uow.Attendance.GetByMemberAsync(memberId.Value)
-                : await _uow.Attendance.GetTodayAsync();
+        public Task<AttendanceStatsDto> GetStatsAsync(int? memberId = null)
+            => _uow.Attendance.GetStatsAsync(memberId);
 
-            var completedRecords = records.Where(r => r.CheckOutTime.HasValue).ToList();
-
-            return new AttendanceStatsDto
-            {
-                TotalCheckIns = records.Count(),
-                ActiveMembers = records.Count(r => !r.CheckOutTime.HasValue),
-                AverageDurationMinutes = completedRecords.Any()
-                    ? completedRecords.Average(r => (r.CheckOutTime.Value - r.CheckInTime).TotalMinutes)
-                    : 0,
-                BusiestDay = records.Any()
-                    ? records.GroupBy(r => r.CheckInTime.Date)
-                             .OrderByDescending(g => g.Count())
-                             .First().Key
-                    : null,
-                PeakHour = records.Any()
-                    ? records.GroupBy(r => r.CheckInTime.Hour)
-                             .OrderByDescending(g => g.Count())
-                             .First().Key
-                    : 0
-            };
-        }
         private static AttendanceRecordDto MapToDto(AttendanceRecord entity) => new()
         {
             Id = entity.Id,
@@ -170,4 +134,3 @@ namespace GymSystem.BLL.Services.Implementations
         };
     }
 }
-

@@ -1,89 +1,113 @@
 @using GymSystem.Models.DTOs
-@model IEnumerable<SubscriptionDto>
+@model PagedResultDto<SubscriptionDto>
 
 @{
     ViewData["Title"] = "Subscriptions";
     var pageTitle = ViewBag.PageTitle as string ?? "All Subscriptions";
     var pageSubtitle = ViewBag.PageSubtitle as string ?? "Complete subscription history and current status";
+    var isPaged = ViewBag.IsPaged is bool paged && paged;
 }
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container-fluid py-4">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-4 border-0 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
         <div>
-            <h2 class="text-primary">@pageTitle</h2>
+            <h1 class="display-6 fw-extrabold text-main mb-1" style="font-family: var(--font-display); letter-spacing: -1.5px;">
+                @pageTitle
+            </h1>
             <p class="text-muted mb-0">@pageSubtitle</p>
         </div>
         <div class="btn-group">
-            <a asp-action="Index" class="btn btn-outline-secondary">All Subscriptions</a>
-            <a asp-action="ExpiringSoon" asp-route-daysAhead="7" class="btn btn-outline-primary">Expiring Soon</a>
+            <a asp-action="Index" class="btn btn-outline-secondary @(isPaged ? "active" : "")">All Subscriptions</a>
+            <a asp-action="ExpiringSoon" asp-route-daysAhead="7" class="btn btn-outline-primary @(isPaged ? "" : "active")">Expiring Soon</a>
         </div>
     </div>
 
-    <div class="table-responsive shadow rounded">
-        <table class="table table-hover align-middle mb-0">
-            <thead >
-                <tr>
-                    <th>Member</th>
-                    <th>Plan</th>
-                    <th>Start</th>
-                    <th>End</th>
-                    <th>Status</th>
-                    <th class="text-center">Action</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in Model)
-                {
+    <div class="card bg-surface-lowest border-0 rounded-4 p-4" style="box-shadow: 0px 20px 40px rgba(28, 27, 27, 0.03);">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
                     <tr>
-                        <td>@item.MemberName</td>
-                        <td>
-                                @if (item.PlanName == "Premium")
+                        <th>Member</th>
+                        <th>Plan</th>
+                        <th>Start</th>
+                        <th>End</th>
+                        <th>Status</th>
+                        <th class="text-center">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Items.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="bi bi-card-checklist fs-1 d-block mb-2"></i>
+                                No subscriptions found.
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td>@item.MemberName</td>
+                            <td>
+                                <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-2 fw-semibold">
+                                    @item.PlanName
+                                </span>
+                            </td>
+                            <td>@item.StartDate.ToString("yyyy-MM-dd")</td>
+                            <td>@item.EndDate.ToString("yyyy-MM-dd")</td>
+                            <td>
+                                @if (item.Status == "Active")
                                 {
-                                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-2 fw-semibold">
-                                         @item.PlanName
-                                    </span>
-                                }
-                                else if (item.PlanName == "Day Pass")
-                                {
-                                    <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill px-3 py-2 fw-semibold">
-                                        @item.PlanName
-                                    </span>
-                                }
-                                else if (item.PlanName == "Standard")
-                                {
-                                    <span class="badge bg-info bg-opacity-10 text-info rounded-pill px-3 py-2 fw-semibold">
-                                        @item.PlanName
+                                    <span class="badge bg-success bg-opacity-10 text-success px-3 py-2 fw-semibold">
+                                        <i class="bi bi-check-circle-fill me-1"></i>Active
                                     </span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-3 py-2 fw-semibold">
-                                        Inactive
+                                    <span class="badge bg-danger bg-opacity-10 text-danger px-3 py-2 fw-semibold">
+                                        <i class="bi bi-x-circle-fill me-1"></i>Expired
                                     </span>
                                 }
                             </td>
-                        <td>@item.StartDate.ToString("yyyy-MM-dd")</td>
-                        <td>@item.EndDate.ToString("yyyy-MM-dd")</td>
-                        <td>
-                            @if (item.Status == "Active")
-                            {
-                                <span class=" badge bg-opacity-10 text-success px-3 py-2 fw-semibold">
-                                    <i class="bi bi-check-circle-fill me-1"></i>Active
-                                </span>
-                            }
-                            else
-                            {
-                                <span class="badge  bg-opacity-10 text-danger px-3 py-2 fw-semibold">
-                                    <i class="bi bi-x-circle-fill me-1"></i>Inactive
-                                </span>
-                            }
-                        </td>
-                        <td class="text-center">
-                            <a asp-action="Assign" asp-route-memberId="@item.MemberId" class="btn btn-sm btn-outline-primary">Assign</a>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+                            <td class="text-center">
+                                <a asp-action="Assign" asp-route-memberId="@item.MemberId" class="btn btn-sm btn-outline-primary rounded-pill px-3">Assign</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (isPaged && Model.TotalPages > 1)
+        {
+            <nav class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4" aria-label="Subscriptions pagination">
+                <span class="text-muted small">
+                    Showing page @Model.Page of @Model.TotalPages (@Model.TotalCount subscriptions)
+                </span>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(Model.Page > 1 ? "" : "disabled")">
+                        <a class="page-link rounded-pill px-3" asp-action="Index" asp-route-page="@(Model.Page - 1)">Previous</a>
+                    </li>
+                    @for (var p = 1; p <= Model.TotalPages; p++)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : "")">
+                            <a class="page-link rounded-pill px-3" asp-action="Index" asp-route-page="@p">@p</a>
+                        </li>
+                    }
+                    <li class="page-item @(Model.Page < Model.TotalPages ? "" : "disabled")">
+                        <a class="page-link rounded-pill px-3" asp-action="Index" asp-route-page="@(Model.Page + 1)">Next</a>
+                    </li>
+                </ul>
+            </nav>
+        }
     </div>
 </div>

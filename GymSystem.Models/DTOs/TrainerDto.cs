@@ -15,8 +15,6 @@ namespace GymSystem.Models.DTOs
         public int MemberCount { get; set; }
         public int ClassCount { get; set; }
         public double WeeklyHours { get; set; }
-        public int WeeklyHoursMax { get; set; } = 40;
-        public double Rating { get; set; }
         public bool IsActive { get; set; }
         public IEnumerable<string> Specialties { get; set; } = new List<string>();
     }

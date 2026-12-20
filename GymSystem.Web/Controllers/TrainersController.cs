@@ -34,8 +34,6 @@ namespace GymSystem.Web.Controllers
                 MemberCount = t.MemberCount,
                 ClassCount = t.ClassCount,
                 WeeklyHours = t.WeeklyHours,
-                WeeklyHoursMax = t.WeeklyHoursMax,
-                Rating = t.Rating,
                 IsActive = t.IsActive,
                 Specialties = t.Specialties
             });
@@ -162,8 +160,20 @@ namespace GymSystem.Web.Controllers
         public async Task<IActionResult> Delete(int id)
         {
             var trainer = await _trainerService.GetAsync(id);
+            if (trainer == null)
+            {
+                return NotFound();
+            }
+
+            if (await _trainerService.HasDependenciesAsync(id))
+            {
+                TempData["Error"] = $"Cannot delete '{trainer.FullName}' while members or classes are still assigned to them.";
+                return RedirectToAction(nameof(Index));
+            }
+
             await _trainerService.DeleteAsync(id);
-            _photoService.Delete(NormalizeRelativePath(trainer?.PhotoPath));
+            _photoService.Delete(NormalizeRelativePath(trainer.PhotoPath));
+            TempData["Success"] = $"Trainer '{trainer.FullName}' deleted.";
             return RedirectToAction(nameof(Index));
         }
 

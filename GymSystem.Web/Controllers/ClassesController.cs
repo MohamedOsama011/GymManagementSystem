@@ -104,7 +104,15 @@ namespace GymSystem.Web.Controllers
                 Capacity = viewModel.Capacity
             };
 
-            await _classService.UpdateAsync(formDto);
+            try
+            {
+                await _classService.UpdateAsync(formDto);
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
+
             TempData["Success"] = "Class updated.";
             return RedirectToAction(nameof(Index));
         }
@@ -113,7 +121,15 @@ namespace GymSystem.Web.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id)
         {
-            await _classService.DeleteAsync(id);
+            try
+            {
+                await _classService.DeleteAsync(id);
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
+
             TempData["Success"] = "Class deleted.";
             return RedirectToAction(nameof(Index));
         }

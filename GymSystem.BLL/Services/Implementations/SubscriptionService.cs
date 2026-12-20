@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using GymSystem.BLL.Services.Interfaces;
 using GymSystem.DAL.UnitOfWork.Interfaces;
 using GymSystem.Models.DTOs;
@@ -18,10 +14,20 @@ namespace GymSystem.BLL.Services.Implementations
             _uow = uow;
         }
 
-        public async Task<IEnumerable<SubscriptionDto>> GetAllAsync()
+        public async Task<PagedResultDto<SubscriptionDto>> GetAllAsync(int page = 1, int pageSize = 10)
         {
-            var subscriptions = await _uow.Subscriptions.GetAllWithDetailsAsync();
-            return subscriptions.Select(MapToDto);
+            pageSize = Math.Clamp(pageSize, 1, 50);
+
+            var (subscriptions, totalCount, safePage) =
+                await _uow.Subscriptions.GetPagedWithDetailsAsync(page, pageSize);
+
+            return new PagedResultDto<SubscriptionDto>
+            {
+                Items = subscriptions.Select(MapToDto).ToList(),
+                Page = safePage,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
         }
 
         public async Task<SubscriptionAssignDto?> GetAssignAsync(int memberId)
@@ -33,7 +39,7 @@ namespace GymSystem.BLL.Services.Implementations
             }
 
             var activeSubscription = member.Subscriptions
-                .Where(s => s.Status == "Active")
+                .Where(IsActive)
                 .OrderByDescending(s => s.StartDate)
                 .FirstOrDefault();
 
@@ -74,7 +80,7 @@ namespace GymSystem.BLL.Services.Implementations
                 _uow.Subscriptions.Update(activeSubscription);
             }
 
-            var startDate = dto.StartDate ?? DateTime.Today;
+            var startDate = dto.StartDate?.Date ?? DateTime.Today;
             var subscription = new Subscription
             {
                 MemberId = dto.MemberId,
@@ -94,6 +100,9 @@ namespace GymSystem.BLL.Services.Implementations
             return subscriptions.Select(MapToDto);
         }
 
+        private static bool IsActive(Subscription subscription)
+            => subscription.Status == "Active" && subscription.EndDate.Date >= DateTime.Today;
+
         private static SubscriptionDto MapToDto(Subscription subscription)
             => new SubscriptionDto
             {
@@ -105,7 +114,9 @@ namespace GymSystem.BLL.Services.Implementations
                 PlanPrice = subscription.Plan?.Price ?? 0m,
                 StartDate = subscription.StartDate,
                 EndDate = subscription.EndDate,
-                Status = subscription.Status
+                // A subscription that passed its end date is effectively expired,
+                // even if the stored status has not been updated yet.
+                Status = IsActive(subscription) ? "Active" : "Expired"
             };
 
         private static MembershipPlanDto MapPlanToDto(MembershipPlan plan)

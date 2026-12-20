@@ -1,10 +1,10 @@
-﻿namespace GymSystem.Web.ViewModels.Members
+namespace GymSystem.Web.ViewModels.Members
 {
     public class MemberDetailsViewModel
     {
         public int Id { get; set; }
-        public string FullName { get; set; }
-        public string Email { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
         public string? Phone { get; set; }
         public DateTime DateOfBirth { get; set; }
         public string? PhotoPath { get; set; }

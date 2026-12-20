@@ -1,10 +1,10 @@
-﻿namespace GymSystem.Web.ViewModels.Dashboard
+namespace GymSystem.Web.ViewModels.Dashboard
 {
     public class ExpiringSubscriptionViewModel
     {
         public int MemberId { get; set; }
-        public string MemberName { get; set; }
-        public string PlanName { get; set; }
+        public string MemberName { get; set; } = string.Empty;
+        public string PlanName { get; set; } = string.Empty;
         public DateTime EndDate { get; set; }
 
         // UI Logic

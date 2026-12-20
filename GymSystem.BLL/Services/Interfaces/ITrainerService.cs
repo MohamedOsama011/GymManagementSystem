@@ -9,6 +9,7 @@ namespace GymSystem.BLL.Services.Interfaces
         Task<IEnumerable<SpecialtyDto>> GetSpecialtiesLookupAsync();
         Task CreateAsync(TrainerFormDTO model);
         Task UpdateAsync(TrainerFormDTO model);
+        Task<bool> HasDependenciesAsync(int id);
         Task DeleteAsync(int id);
     }
 }

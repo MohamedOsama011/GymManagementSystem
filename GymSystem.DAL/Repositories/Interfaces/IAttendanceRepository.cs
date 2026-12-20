@@ -1,9 +1,5 @@
-﻿using GymSystem.Models.Entities;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using GymSystem.Models.DTOs;
+using GymSystem.Models.Entities;
 
 namespace GymSystem.DAL.Repositories.Interfaces
 {
@@ -12,5 +8,7 @@ namespace GymSystem.DAL.Repositories.Interfaces
         Task<IEnumerable<AttendanceRecord>> GetByMemberAsync(int memberId);
         Task<IEnumerable<AttendanceRecord>> GetTodayAsync();
         Task<AttendanceRecord?> GetOpenCheckInAsync(int memberId);
+        Task<IEnumerable<AttendanceRecord>> GetFilteredAsync(DateTime? fromDate, DateTime? toDate, int? memberId);
+        Task<AttendanceStatsDto> GetStatsAsync(int? memberId = null);
     }
 }

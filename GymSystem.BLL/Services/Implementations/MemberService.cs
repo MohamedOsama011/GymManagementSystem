@@ -1,5 +1,4 @@
 ﻿using GymSystem.BLL.Services.Interfaces;
-using GymSystem.DAL.UnitOfWork.Implementations;
 using GymSystem.DAL.UnitOfWork.Interfaces;
 using GymSystem.Models.DTOs;
 using GymSystem.Models.Entities;
@@ -15,89 +14,66 @@ namespace GymSystem.BLL.Services.Implementations
             _uow = uow;
         }
 
-        public async Task<IEnumerable<MemberDTO>> GetAllAsync(string? search)
+        public async Task<PagedResultDto<MemberDTO>> GetAllAsync(string? search, int page = 1, int pageSize = 8)
         {
-            var members = await _uow.Members.GetAllWithDetailsAsync();
+            pageSize = Math.Clamp(pageSize, 1, 50);
 
-            if (!string.IsNullOrEmpty(search))
-            {
-                members = members.Where(m => m.FullName.Contains(search, StringComparison.OrdinalIgnoreCase) || m.Id.ToString().Contains(search));
-            }
+            var (members, totalCount, safePage) =
+                await _uow.Members.GetPagedWithDetailsAsync(search, page, pageSize);
 
-            return members.Select(m => new MemberDTO
+            return new PagedResultDto<MemberDTO>
             {
-                Id = m.Id,
-                FullName = m.FullName,
-                Email = m.Email,
-                Phone = m.Phone,
-                DateOfBirth = m.DateOfBirth,
-                PhotoPath = m.PhotoPath,
-                TrainerName = m.Trainer?.FullName ?? "No Trainer",
-                ActivePlanName = m.Subscriptions
-                    .Where(s => s.Status == "Active")
-                    .OrderByDescending(s => s.StartDate)
-                    .Select(s => s.Plan.Name)
-                    .FirstOrDefault(),
-                SubscriptionStatus = m.Subscriptions.Any(s => s.Status == "Active") ? "Active" : "Inactive"
-            });
-        }
-        public async Task<MemberDTO?> GetByIdAsync(int id)
-        {
-            var member = await _uow.Members.GetWithDetailsAsync(id);
-            if (member == null) return null;
-
-            return new MemberDTO
-            {
-                Id = member.Id,
-                FullName = member.FullName,
-                Email = member.Email,
-                Phone = member.Phone,
-                DateOfBirth = member.DateOfBirth,
-                PhotoPath = member.PhotoPath,
-                TrainerName = member.Trainer?.FullName ?? "No Trainer",
-                ActivePlanName = member.Subscriptions
-                    .Where(s => s.Status == "Active")
-                    .OrderByDescending(s => s.StartDate)
-                    .Select(s => s.Plan.Name)
-                    .FirstOrDefault(),
-                SubscriptionStatus = member.Subscriptions.Any(s => s.Status == "Active") ? "Active" : "Inactive"
+                Items = members.Select(MapToDto).ToList(),
+                Page = safePage,
+                PageSize = pageSize,
+                TotalCount = totalCount
             };
         }
 
+        public async Task<MemberDTO?> GetByIdAsync(int id)
+        {
+            var member = await _uow.Members.GetWithDetailsAsync(id);
+            return member == null ? null : MapToDto(member);
+        }
+
+        public Task<bool> EmailExistsAsync(string email, int? excludeMemberId = null)
+            => _uow.Members.ExistsByEmailAsync(email, excludeMemberId);
+
         public async Task CreateAsync(MemberCreateDTO dto)
         {
-            var members = new Member
+            var member = new Member
             {
                 FullName = dto.FullName,
-                Email = dto.Email,
-                Phone = dto.Phone,
+                Email = dto.Email.Trim(),
+                Phone = dto.Phone?.Trim() ?? string.Empty,
                 DateOfBirth = dto.DateOfBirth,
                 PhotoPath = dto.PhotoPath,
                 TrainerId = dto.TrainerId
             };
 
-            await _uow.Members.AddAsync(members);
+            await _uow.Members.AddAsync(member);
             await _uow.SaveChangesAsync();
         }
+
         public async Task UpdateAsync(MemberUpdateDTO dto)
         {
             var member = await _uow.Members.GetByIdAsync(dto.Id);
-
-            if (member != null)
+            if (member == null)
             {
-                member.FullName = dto.FullName;
-                member.Email = dto.Email;
-                member.Phone = dto.Phone;
-                member.DateOfBirth = (DateTime)dto.DateOfBirth;
-                member.PhotoPath = dto.PhotoPath;
-                member.TrainerId = dto.TrainerId;
-
-                _uow.Members.Update(member);
-                await _uow.SaveChangesAsync();
-
+                return;
             }
 
+            member.FullName = dto.FullName.Trim();
+            member.Email = dto.Email.Trim();
+            member.Phone = dto.Phone?.Trim() ?? string.Empty;
+            member.DateOfBirth = dto.DateOfBirth;
+            member.PhotoPath = dto.PhotoPath;
+            member.TrainerId = dto.TrainerId;
+
+            _uow.Members.Update(member);
+            await _uow.SaveChangesAsync();
         }
+
         public async Task DeleteAsync(int id)
         {
             var member = await _uow.Members.GetByIdAsync(id);
@@ -108,12 +84,28 @@ namespace GymSystem.BLL.Services.Implementations
             }
         }
 
-        public async Task<bool> ExistsAsync(int id)
-        {
-            var member = await _uow.Members.GetByIdAsync(id);
-            return member != null;
-        }
+        public Task<bool> ExistsAsync(int id)
+            => _uow.Members.ExistsAsync(m => m.Id == id);
 
-        
+        private static MemberDTO MapToDto(Member member) => new()
+        {
+            Id = member.Id,
+            FullName = member.FullName,
+            Email = member.Email,
+            Phone = member.Phone,
+            DateOfBirth = member.DateOfBirth,
+            PhotoPath = member.PhotoPath,
+            TrainerId = member.TrainerId,
+            TrainerName = member.Trainer?.FullName ?? "No Trainer",
+            ActivePlanName = member.Subscriptions
+                .Where(IsActive)
+                .OrderByDescending(s => s.StartDate)
+                .Select(s => s.Plan.Name)
+                .FirstOrDefault(),
+            SubscriptionStatus = member.Subscriptions.Any(IsActive) ? "Active" : "Inactive"
+        };
+
+        private static bool IsActive(Subscription subscription)
+            => subscription.Status == "Active" && subscription.EndDate.Date >= DateTime.Today;
     }
 }

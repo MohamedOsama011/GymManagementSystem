@@ -2,6 +2,9 @@ namespace GymSystem.Web.ViewModels.Trainers
 {
     public class TrainerListViewModel
     {
+        // Weekly workload is shown relative to a full-time 40 hour week.
+        private const int WeeklyHoursTarget = 40;
+
         public int Id { get; set; }
         public string FullName { get; set; } = string.Empty;
         public string JobTitle { get; set; } = string.Empty;
@@ -9,8 +12,6 @@ namespace GymSystem.Web.ViewModels.Trainers
         public int MemberCount { get; set; }
         public int ClassCount { get; set; }
         public double WeeklyHours { get; set; }
-        public int WeeklyHoursMax { get; set; } = 40;
-        public double Rating { get; set; }
         public bool IsActive { get; set; }
         public IEnumerable<string> Specialties { get; set; } = new List<string>();
 
@@ -18,10 +19,8 @@ namespace GymSystem.Web.ViewModels.Trainers
         public string RoleBadgeText => string.IsNullOrWhiteSpace(JobTitle)
             ? "COACH"
             : JobTitle.ToUpperInvariant();
-        public int WeeklyLoadPercent => WeeklyHoursMax > 0
-            ? (int)Math.Min(100, Math.Round(WeeklyHours / WeeklyHoursMax * 100))
-            : 0;
-        public string WeeklyHoursDisplay => $"{WeeklyHours:0.#} / {WeeklyHoursMax} hrs";
+        public int WeeklyLoadPercent => (int)Math.Min(100, Math.Round(WeeklyHours / WeeklyHoursTarget * 100));
+        public string WeeklyHoursDisplay => $"{WeeklyHours:0.#} / {WeeklyHoursTarget} hrs";
         public string LoadBarColor => WeeklyLoadPercent >= 90
             ? "#e74c3c"
             : WeeklyLoadPercent >= 70

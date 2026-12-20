@@ -14,7 +14,7 @@ namespace GymSystem.BLL.Services.Interfaces
         Task CreateAsync(GymClassFormDto dto); 
         Task UpdateAsync(GymClassFormDto dto); 
         Task DeleteAsync(int id);
-        Task<GymClassDetailsDto> GetDetailsAsync(int id);
+        Task<GymClassDetailsDto?> GetDetailsAsync(int id);
         Task<EnrollmentResultDto> EnrollMemberAsync(int classId, int memberId); 
         Task<EnrollmentResultDto> UnenrollMemberAsync(int classId, int memberId); 
     }

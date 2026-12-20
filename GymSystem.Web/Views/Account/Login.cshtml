@@ -8,86 +8,75 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sign in — Gym System</title>
-    <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
-    <style>
-        body {
-            background: #f5f5f5;
-        }
-
-        .login-card {
-            max-width: 420px;
-            margin: 100px auto;
-            border-radius: 12px;
-            box-shadow: 0 2px 16px rgba(0,0,0,.08);
-        }
-
-        .login-header {
-            background: #1a1a2e;
-            color: #fff;
-            border-radius: 12px 12px 0 0;
-            padding: 28px 32px 20px;
-        }
-
-            .login-header h1 {
-                font-size: 1.4rem;
-                font-weight: 600;
-                margin: 0;
-            }
-
-            .login-header p {
-                font-size: .85rem;
-                opacity: .7;
-                margin: 4px 0 0;
-            }
-
-        .login-body {
-            padding: 28px 32px 32px;
-            background: #fff;
-            border-radius: 0 0 12px 12px;
-        }
-    </style>
+    <title>Sign in - Gym Management</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800&amp;family=Manrope:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 </head>
 <body>
-    <div class="login-card">
-        <div class="login-header">
-            <h1>Gym Management</h1>
-            <p>Sign in to your account</p>
+    <main class="login-page">
+        <div class="login-card">
+            <section class="login-hero">
+                <a class="login-hero-brand" asp-controller="Dashboard" asp-action="Index">
+                    Gym<span style="opacity:.8;">Management</span>
+                </a>
+                <div>
+                    <h1 class="login-hero-title">Run your gym from one clean dashboard.</h1>
+                    <p class="login-hero-text">
+                        Manage members, trainers, classes, subscriptions, and daily attendance
+                        in one place.
+                    </p>
+                </div>
+                <ul class="login-hero-points">
+                    <li><i class="bi bi-check-circle-fill me-2"></i>Member &amp; trainer management</li>
+                    <li><i class="bi bi-check-circle-fill me-2"></i>Class schedules &amp; enrollments</li>
+                    <li><i class="bi bi-check-circle-fill me-2"></i>Subscriptions &amp; attendance tracking</li>
+                </ul>
+            </section>
+
+            <section class="login-form-panel">
+                <h2 class="login-form-title">Welcome back</h2>
+                <p class="login-form-subtitle">Sign in to your Gym Management account.</p>
+
+                <form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 rounded-3 border-0 small" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label login-label">Email</label>
+                        <div class="position-relative">
+                            <i class="bi bi-envelope position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
+                            <input asp-for="Email" class="form-control login-input ps-5" placeholder="you@example.com" autocomplete="email" />
+                        </div>
+                        <span asp-validation-for="Email" class="text-danger small d-block mt-1"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label login-label">Password</label>
+                        <div class="position-relative">
+                            <i class="bi bi-lock position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
+                            <input asp-for="Password" class="form-control login-input ps-5" placeholder="Enter your password" autocomplete="current-password" />
+                        </div>
+                        <span asp-validation-for="Password" class="text-danger small d-block mt-1"></span>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input asp-for="RememberMe" class="form-check-input" />
+                        <label asp-for="RememberMe" class="form-check-label small"></label>
+                    </div>
+
+                    <button type="submit" class="btn login-submit w-100">
+                        <i class="bi bi-box-arrow-in-right me-2"></i>Sign in
+                    </button>
+                </form>
+            </section>
         </div>
-        <div class="login-body">
-
-            <form asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
-                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 mb-3" role="alert"></div>
-
-                <div class="mb-3">
-                    <label asp-for="Email" class="form-label fw-semibold">Email</label>
-                    <input asp-for="Email" class="form-control" placeholder="admin@gym.com" autocomplete="email" />
-                    <span asp-validation-for="Email" class="text-danger small"></span>
-                </div>
-
-                <div class="mb-4">
-                    <label asp-for="Password" class="form-label fw-semibold">Password</label>
-                    <input asp-for="Password" class="form-control" placeholder="••••••••" autocomplete="current-password" />
-                    <span asp-validation-for="Password" class="text-danger small"></span>
-                </div>
-
-                <div class="mb-4 form-check">
-                    <input asp-for="RememberMe" class="form-check-input" />
-                    <label asp-for="RememberMe" class="form-check-label">Remember me</label>
-                </div>
-
-                <button type="submit" class="btn w-100 text-white"
-                        style="background:#1a1a2e; padding: 10px;">
-                    Sign in
-                </button>
-            </form>
-
-        </div>
-    </div>
+    </main>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <partial name="_ValidationScriptsPartial" />
 </body>
 </html>

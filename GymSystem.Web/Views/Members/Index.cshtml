@@ -1,6 +1,5 @@
-@using GymSystem.Models.DTOs;
 @using GymSystem.Web.ViewModels.Members
-@model IEnumerable<MemberListViewModel>
+@model MemberListPageViewModel
 
 @{
     ViewData["Title"] = "Members List";
@@ -69,6 +68,21 @@
     </style>
 }
 <div class="container-fluid py-4">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-4 border-0 shadow-sm" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-4 border-0 shadow-sm" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
     @* Header *@
     <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3 mb-5">
         <div>
@@ -92,9 +106,13 @@
             <div class="d-flex gap-2">
                 <div class="position-relative flex-grow-1">
                     <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-3 text-muted"></i>
-                    <input type="text" name="search" class="form-control border-0 bg-surface-low rounded-pill py-2.5 ps-5" placeholder="Search members by name or details..." style="font-family: var(--font-body);" />
+                    <input type="text" name="search" value="@Model.Search" class="form-control border-0 bg-surface-low rounded-pill py-2.5 ps-5" placeholder="Search by name, email, phone, or member ID..." style="font-family: var(--font-body);" />
                 </div>
                 <button type="submit" class="btn btn-primary rounded-pill px-4 text-white btn-action" style="background: var(--primary-gradient); font-family: var(--font-display); font-weight: 600;">Search</button>
+                @if (!string.IsNullOrWhiteSpace(Model.Search))
+                {
+                    <a asp-action="Index" class="btn btn-logout rounded-pill px-4 py-2.5">Clear</a>
+                }
             </div>
         </div>
     </form>
@@ -114,7 +132,18 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var item in Model)
+                    @if (!Model.Members.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="bi bi-people fs-1 d-block mb-2"></i>
+                                @(string.IsNullOrWhiteSpace(Model.Search)
+                                    ? "No members yet. Add your first member to get started."
+                                    : "No members match your search.")
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var item in Model.Members)
                     {
                         var fallbackInitial = string.IsNullOrWhiteSpace(item.FullName)
                             ? "?"
@@ -237,5 +266,31 @@
                 </tbody>
             </table>
         </div>
+
+        @if (Model.TotalPages > 1)
+        {
+            <nav class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4" aria-label="Members pagination">
+                <span class="text-muted small">
+                    Showing page @Model.Page of @Model.TotalPages (@Model.TotalCount members)
+                </span>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(Model.HasPreviousPage ? "" : "disabled")">
+                        <a class="page-link rounded-pill px-3" asp-action="Index"
+                           asp-route-search="@Model.Search" asp-route-page="@(Model.Page - 1)">Previous</a>
+                    </li>
+                    @for (var p = 1; p <= Model.TotalPages; p++)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : "")">
+                            <a class="page-link rounded-pill px-3" asp-action="Index"
+                               asp-route-search="@Model.Search" asp-route-page="@p">@p</a>
+                        </li>
+                    }
+                    <li class="page-item @(Model.HasNextPage ? "" : "disabled")">
+                        <a class="page-link rounded-pill px-3" asp-action="Index"
+                           asp-route-search="@Model.Search" asp-route-page="@(Model.Page + 1)">Next</a>
+                    </li>
+                </ul>
+            </nav>
+        }
     </div>
 </div>

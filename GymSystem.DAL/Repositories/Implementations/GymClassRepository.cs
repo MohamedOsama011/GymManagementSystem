@@ -2,11 +2,6 @@
 using GymSystem.DAL.Repositories.Interfaces;
 using GymSystem.Models.Entities;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace GymSystem.DAL.Repositories.Implementations
 {
@@ -16,6 +11,7 @@ namespace GymSystem.DAL.Repositories.Implementations
 
         public async Task<IEnumerable<GymClass>> GetAllWithDetailsAsync()
             => await _dbSet
+                .AsNoTracking()
                 .Include(c => c.Trainer)
                 .Include(c => c.Category)
                 .Include(c => c.ClassEnrollments)
@@ -23,6 +19,7 @@ namespace GymSystem.DAL.Repositories.Implementations
 
         public async Task<GymClass?> GetWithDetailsAsync(int id)
             => await _dbSet
+                .AsNoTracking()
                 .Include(c => c.Trainer)
                 .Include(c => c.Category)
                 .Include(c => c.ClassEnrollments)
@@ -31,6 +28,7 @@ namespace GymSystem.DAL.Repositories.Implementations
 
         public async Task<IEnumerable<GymClass>> GetByTrainerAsync(int trainerId)
             => await _dbSet
+                .AsNoTracking()
                 .Include(c => c.Category)
                 .Include(c => c.ClassEnrollments)
                 .Where(c => c.TrainerId == trainerId)
@@ -41,4 +39,3 @@ namespace GymSystem.DAL.Repositories.Implementations
                 .CountAsync(ce => ce.ClassId == classId);
     }
 }
-

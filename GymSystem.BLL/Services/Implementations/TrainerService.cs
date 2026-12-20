@@ -2,9 +2,6 @@ using GymSystem.BLL.Services.Interfaces;
 using GymSystem.DAL.UnitOfWork.Interfaces;
 using GymSystem.Models.DTOs;
 using GymSystem.Models.Entities;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace GymSystem.BLL.Services.Implementations
 {
@@ -43,8 +40,6 @@ namespace GymSystem.BLL.Services.Implementations
                         MemberCount = memberCount,
                         ClassCount = classCount,
                         WeeklyHours = Math.Round(weeklyHours, 1),
-                        WeeklyHoursMax = 40,
-                        Rating = Math.Round(Math.Min(5.0, 4.2 + memberCount * 0.04 + classCount * 0.02), 1),
                         IsActive = weeklyHours > 0 || memberCount > 0,
                         Specialties = t.TrainerSpecialties
                             .Select(ts => ts.Specialty.Name)
@@ -105,6 +100,7 @@ namespace GymSystem.BLL.Services.Implementations
             await _uow.SaveChangesAsync();
 
             await SyncTrainerSpecialtiesAsync(trainer.Id, model.SelectedSpecialtyIds);
+            await _uow.SaveChangesAsync();
         }
 
         public async Task UpdateAsync(TrainerFormDTO model)
@@ -124,6 +120,9 @@ namespace GymSystem.BLL.Services.Implementations
             await _uow.SaveChangesAsync();
         }
 
+        public Task<bool> HasDependenciesAsync(int id)
+            => _uow.Trainers.HasDependenciesAsync(id);
+
         public async Task DeleteAsync(int id)
         {
             var trainer = await _uow.Trainers.GetByIdAsync(id);
@@ -140,7 +139,7 @@ namespace GymSystem.BLL.Services.Implementations
         {
             selectedSpecialtyIds ??= Enumerable.Empty<int>();
 
-            var existing = await _uow.TrainerSpecialties.GetByTrainerIdAsync(trainerId);
+            var existing = (await _uow.TrainerSpecialties.GetByTrainerIdAsync(trainerId)).ToList();
             foreach (var trainerSpecialty in existing)
             {
                 _uow.TrainerSpecialties.Delete(trainerSpecialty);

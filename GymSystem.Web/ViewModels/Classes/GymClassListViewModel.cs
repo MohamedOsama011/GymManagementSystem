@@ -1,12 +1,12 @@
-﻿namespace GymSystem.Web.ViewModels.Classes
+namespace GymSystem.Web.ViewModels.Classes
 {
     public class GymClassListViewModel
     {
         public int Id { get; set; }
-        public string Name { get; set; }
-        public string TrainerName { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string TrainerName { get; set; } = string.Empty;
         public string? TrainerPhotoPath { get; set; }
-        public string CategoryName { get; set; }
+        public string CategoryName { get; set; } = string.Empty;
         public DateTime StartTime { get; set; }
         public DateTime EndTime { get; set; }
         public int Capacity { get; set; }

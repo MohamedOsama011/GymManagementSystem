@@ -1,9 +1,9 @@
-﻿namespace GymSystem.Web.ViewModels.Dashboard
+namespace GymSystem.Web.ViewModels.Dashboard
 {
     public class TodayAttendanceViewModel
     {
         public int AttendanceId { get; set; }
-        public string MemberName { get; set; }
+        public string MemberName { get; set; } = string.Empty;
         public DateTime CheckInTime { get; set; }
         public DateTime? CheckOutTime { get; set; }
 

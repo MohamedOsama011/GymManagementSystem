@@ -4,7 +4,7 @@
     ViewData["Title"] = "Member Attendance History";
     var memberId = ViewData["MemberId"] as int?;
     var memberName = ViewData["MemberName"] as string ?? "Member";
-    var stats = ViewBag.Stats as GymSystem.BLL.Services.Interfaces.AttendanceStatsDto;
+    var stats = ViewBag.Stats as GymSystem.Models.DTOs.AttendanceStatsDto;
     var memberInitial = string.IsNullOrWhiteSpace(memberName) ? "?" : memberName.Trim().Substring(0, 1).ToUpper();
     var recordCount = Model.Count();
 }

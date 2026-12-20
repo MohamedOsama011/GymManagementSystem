@@ -12,5 +12,6 @@ namespace GymSystem.DAL.Repositories.Interfaces
         Task<IEnumerable<Trainer>> GetAllWithSpecialtiesAsync();
         Task<Trainer?> GetWithDetailsAsync(int id);
         Task<Trainer?> GetByUserIdAsync(string userId);
+        Task<bool> HasDependenciesAsync(int id);
     }
 }

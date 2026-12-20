@@ -1,15 +1,15 @@
-﻿using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using System.ComponentModel.DataAnnotations;
 
 namespace GymSystem.Web.ViewModels.Classes
 {
-    public class GymClassFormViewModel
+    public class GymClassFormViewModel : IValidatableObject
     {
         public int Id { get; set; }
 
         [Required]
         [MaxLength(150)]
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
 
         [Required]
         [Display(Name = "Trainer")]
@@ -33,5 +33,15 @@ namespace GymSystem.Web.ViewModels.Classes
 
         public IEnumerable<SelectListItem> Trainers { get; set; } = new List<SelectListItem>();
         public IEnumerable<SelectListItem> Categories { get; set; } = new List<SelectListItem>();
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (EndTime <= StartTime)
+            {
+                yield return new ValidationResult(
+                    "End time must be after the start time.",
+                    new[] { nameof(EndTime) });
+            }
+        }
     }
 }

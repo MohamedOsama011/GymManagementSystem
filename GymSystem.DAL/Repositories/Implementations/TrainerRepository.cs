@@ -16,6 +16,7 @@ namespace GymSystem.DAL.Repositories.Implementations
 
         public async Task<IEnumerable<Trainer>> GetAllWithSpecialtiesAsync()
             => await _dbSet
+                .AsNoTracking()
                 .Include(t => t.Members)
                 .Include(t => t.GymClasses)
                 .Include(t => t.TrainerSpecialties)
@@ -33,5 +34,9 @@ namespace GymSystem.DAL.Repositories.Implementations
 
         public async Task<Trainer?> GetByUserIdAsync(string userId)
             => await _dbSet.FirstOrDefaultAsync(t => t.UserId == userId);
+
+        public async Task<bool> HasDependenciesAsync(int id)
+            => await _context.Members.AnyAsync(m => m.TrainerId == id)
+               || await _context.GymClasses.AnyAsync(c => c.TrainerId == id);
     }
 }

@@ -1,11 +1,7 @@
 ﻿using GymSystem.BLL.Services.Interfaces;
 using GymSystem.DAL.UnitOfWork.Interfaces;
 using GymSystem.Models.DTOs;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using GymSystem.Models.Entities;
 
 namespace GymSystem.BLL.Services.Implementations
 {
@@ -14,33 +10,33 @@ namespace GymSystem.BLL.Services.Implementations
         private readonly IUnitOfWork _uow;
 
         public DashboardService(IUnitOfWork uow) => _uow = uow;
+
         public async Task<DashboardDto> GetDashboardDataAsync()
         {
-            var members = await _uow.Members.GetAllWithDetailsAsync();
-            var todayRecords = await _uow.Attendance.GetTodayAsync();
+            var today = DateTime.Today;
+
+            var totalMembers = await _uow.Repository<Member>().CountAsync();
+            var activeSubscriptions = await _uow.Repository<Subscription>()
+                .CountAsync(s => s.Status == "Active" && s.EndDate >= today);
+            var totalClasses = await _uow.Repository<GymClass>().CountAsync();
+
+            var todayRecords = (await _uow.Attendance.GetTodayAsync()).ToList();
             var expiring = await _uow.Subscriptions.GetExpiringSoonAsync(7);
-            var allClasses = await _uow.GymClasses.GetAllAsync();
 
-            var memberList = members.ToList();
-
-            var activeSubscriptions = memberList
-                .SelectMany(m => m.Subscriptions)
-                .Count(s => s.Status == "Active");
-
-            var dashboardDto = new DashboardDto
+            return new DashboardDto
             {
-                TotalMembers = memberList.Count,
+                TotalMembers = totalMembers,
                 ActiveSubscriptions = activeSubscriptions,
-                TodayAttendance = todayRecords.Count(),
-                TotalClasses = allClasses.Count(),
+                TodayAttendance = todayRecords.Count,
+                TotalClasses = totalClasses,
 
                 ExpiringSubscriptions = expiring.Select(s => new ExpiringSubscriptionDto
                 {
-                    MemberId = s.Member.Id,
-                    MemberName = s.Member.FullName,
+                    MemberId = s.MemberId,
+                    MemberName = s.Member?.FullName ?? "Unknown",
                     PlanName = s.Plan?.Name ?? "Unknown Plan",
                     EndDate = s.EndDate
-                }).OrderBy(s => s.EndDate) 
+                }).OrderBy(s => s.EndDate)
                   .ToList(),
 
                 TodayCheckIns = todayRecords.Select(a => new TodayAttendanceDto
@@ -49,12 +45,9 @@ namespace GymSystem.BLL.Services.Implementations
                     MemberName = a.Member?.FullName ?? "Unknown",
                     CheckInTime = a.CheckInTime,
                     CheckOutTime = a.CheckOutTime
-                }).OrderByDescending(a => a.CheckInTime) 
+                }).OrderByDescending(a => a.CheckInTime)
                   .ToList()
             };
-
-            return dashboardDto;
-
         }
     }
 }
