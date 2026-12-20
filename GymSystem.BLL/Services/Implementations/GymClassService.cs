@@ -13,8 +13,13 @@ namespace GymSystem.BLL.Services.Implementations
     public class GymClassService : IGymClassService
     {
         private readonly IUnitOfWork _uow;
+        private readonly IRealtimeNotifier _realtimeNotifier;
 
-        public GymClassService(IUnitOfWork uow) => _uow = uow;
+        public GymClassService(IUnitOfWork uow, IRealtimeNotifier realtimeNotifier)
+        {
+            _uow = uow;
+            _realtimeNotifier = realtimeNotifier;
+        }
 
         public async Task<IEnumerable<GymClassListDto>> GetAllAsync()
         {
@@ -96,6 +101,8 @@ namespace GymSystem.BLL.Services.Implementations
 
             await _uow.GymClasses.AddAsync(gymClass);
             await _uow.SaveChangesAsync();
+
+            await _realtimeNotifier.NotifyDashboardUpdatedAsync();
         }
 
         public async Task UpdateAsync(GymClassFormDto dto)
@@ -123,6 +130,8 @@ namespace GymSystem.BLL.Services.Implementations
 
             _uow.GymClasses.Delete(gymClass);
             await _uow.SaveChangesAsync();
+
+            await _realtimeNotifier.NotifyDashboardUpdatedAsync();
         }
         public async Task<GymClassDetailsDto?> GetDetailsAsync(int id)
         {

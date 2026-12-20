@@ -9,11 +9,16 @@ namespace GymSystem.BLL.Services.Implementations
     public class AttendanceService : IAttendanceService
     {
         private readonly IUnitOfWork _uow;
+        private readonly IRealtimeNotifier _realtimeNotifier;
         private readonly ILogger<AttendanceService> _logger;
 
-        public AttendanceService(IUnitOfWork uow, ILogger<AttendanceService> logger)
+        public AttendanceService(
+            IUnitOfWork uow,
+            IRealtimeNotifier realtimeNotifier,
+            ILogger<AttendanceService> logger)
         {
             _uow = uow;
+            _realtimeNotifier = realtimeNotifier;
             _logger = logger;
         }
 
@@ -109,6 +114,15 @@ namespace GymSystem.BLL.Services.Implementations
                 memberId,
                 record.Id);
 
+            await _realtimeNotifier.NotifyAttendanceChangedAsync(new AttendanceRealtimeEventDto
+            {
+                AttendanceId = record.Id,
+                MemberId = memberId,
+                MemberName = member.FullName,
+                Timestamp = record.CheckInTime,
+                IsCheckOut = false
+            });
+
             return new CheckInResultDto
             {
                 Success = true,
@@ -156,6 +170,18 @@ namespace GymSystem.BLL.Services.Implementations
                 record.MemberId,
                 attendanceId,
                 duration);
+
+            var member = await _uow.Members.GetByIdAsync(record.MemberId);
+
+            await _realtimeNotifier.NotifyAttendanceChangedAsync(new AttendanceRealtimeEventDto
+            {
+                AttendanceId = record.Id,
+                MemberId = record.MemberId,
+                MemberName = member?.FullName ?? "Unknown",
+                Timestamp = record.CheckOutTime.Value,
+                IsCheckOut = true,
+                DurationMinutes = duration
+            });
 
             return new CheckInResultDto
             {

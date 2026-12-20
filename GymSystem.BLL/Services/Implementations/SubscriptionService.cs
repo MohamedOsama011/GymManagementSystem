@@ -9,11 +9,16 @@ namespace GymSystem.BLL.Services.Implementations
     public class SubscriptionService : ISubscriptionService
     {
         private readonly IUnitOfWork _uow;
+        private readonly IRealtimeNotifier _realtimeNotifier;
         private readonly ILogger<SubscriptionService> _logger;
 
-        public SubscriptionService(IUnitOfWork uow, ILogger<SubscriptionService> logger)
+        public SubscriptionService(
+            IUnitOfWork uow,
+            IRealtimeNotifier realtimeNotifier,
+            ILogger<SubscriptionService> logger)
         {
             _uow = uow;
+            _realtimeNotifier = realtimeNotifier;
             _logger = logger;
         }
 
@@ -117,6 +122,8 @@ namespace GymSystem.BLL.Services.Implementations
                 dto.MemberId,
                 dto.PlanId,
                 subscription.EndDate);
+
+            await _realtimeNotifier.NotifyDashboardUpdatedAsync();
         }
 
         public async Task<IEnumerable<SubscriptionDto>> GetExpiringSoonAsync(int daysAhead = 7)
@@ -144,6 +151,12 @@ namespace GymSystem.BLL.Services.Implementations
         {
             var expiredCount = await _uow.Subscriptions.MarkOverdueAsExpiredAsync(DateTime.Today);
             _logger.LogInformation("Expired {ExpiredCount} overdue subscription(s)", expiredCount);
+
+            if (expiredCount > 0)
+            {
+                await _realtimeNotifier.NotifyDashboardUpdatedAsync();
+            }
+
             return expiredCount;
         }
 

@@ -1,3 +1,6 @@
+@{
+    var isAdmin = User.Identity?.IsAuthenticated == true && User.IsInRole("Admin");
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,7 +15,8 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     @await RenderSectionAsync("Styles", required: false)
 </head>
-<body>
+<body data-realtime-hub="@(isAdmin ? Url.Content("~/hubs/dashboard") : string.Empty)"
+      data-dashboard-refresh-url="@(isAdmin ? Url.Action("Refresh", "Dashboard") : string.Empty)">
     <aside id="sidebar" class="sidebar">
         <div class="sidebar-brand-wrapper d-flex align-items-center px-4 py-4">
             <a class="sidebar-brand text-decoration-none" asp-area="" asp-controller="Dashboard" asp-action="Index">
@@ -126,6 +130,12 @@
             });
         });
     </script>
+    @if (isAdmin)
+    {
+        <div id="realtimeToastContainer" class="toast-container position-fixed bottom-0 end-0 p-3 realtime-toast-container"></div>
+        <script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
+        <script src="~/js/realtime.js" asp-append-version="true"></script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

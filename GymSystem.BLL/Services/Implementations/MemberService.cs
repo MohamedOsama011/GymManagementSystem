@@ -9,11 +9,16 @@ namespace GymSystem.BLL.Services.Implementations
     public class MemberService : IMemberService
     {
         private readonly IUnitOfWork _uow;
+        private readonly IRealtimeNotifier _realtimeNotifier;
         private readonly ILogger<MemberService> _logger;
 
-        public MemberService(IUnitOfWork uow, ILogger<MemberService> logger)
+        public MemberService(
+            IUnitOfWork uow,
+            IRealtimeNotifier realtimeNotifier,
+            ILogger<MemberService> logger)
         {
             _uow = uow;
+            _realtimeNotifier = realtimeNotifier;
             _logger = logger;
         }
 
@@ -58,6 +63,8 @@ namespace GymSystem.BLL.Services.Implementations
             await _uow.SaveChangesAsync();
 
             _logger.LogInformation("Member {MemberId} created", member.Id);
+
+            await _realtimeNotifier.NotifyDashboardUpdatedAsync();
         }
 
         public async Task UpdateAsync(MemberUpdateDTO dto)
@@ -80,6 +87,8 @@ namespace GymSystem.BLL.Services.Implementations
             await _uow.SaveChangesAsync();
 
             _logger.LogInformation("Member {MemberId} updated", member.Id);
+
+            await _realtimeNotifier.NotifyDashboardUpdatedAsync();
         }
 
         public async Task DeleteAsync(int id)
@@ -91,6 +100,8 @@ namespace GymSystem.BLL.Services.Implementations
                 await _uow.SaveChangesAsync();
 
                 _logger.LogInformation("Member {MemberId} deleted", id);
+
+                await _realtimeNotifier.NotifyDashboardUpdatedAsync();
             }
             else
             {

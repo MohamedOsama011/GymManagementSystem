@@ -17,6 +17,7 @@ A gym management web application built with **ASP.NET Core 8 MVC**, **Entity Fra
 - **Automatic migration & seeding** — pending EF Core migrations are applied on startup, followed by roles, the admin account, lookup data, and optional demo data.
 - **Structured Logging** - Serilog writes readable console logs and daily rolling log files (`logs/gym-YYYYMMDD.log`, kept for 14 days), with enriched HTTP request logs (method, path, status code, elapsed time, authenticated user), structured business-event logs, and configurable levels.
 - **Background Jobs & Email Notifications** - Hangfire runs recurring jobs on SQL Server storage: one automatically marks overdue subscriptions as `Expired`, and another finds subscriptions expiring soon and sends renewal reminder emails through SMTP (MailKit). Both jobs retry automatically on failure, and the Hangfire Dashboard is available to admins at `/hangfire`.
+- **Real-Time Dashboard & Live Check-In Notifications** - SignalR broadcasts dashboard changes (members, subscriptions, classes, attendance, overdue expiry) to every signed-in admin page. When the Dashboard is open, its content refreshes automatically via a server-rendered partial, and check-in/check-out events appear instantly as non-intrusive toasts with automatic reconnect and a live connection indicator.
 
 ---
 
@@ -30,6 +31,7 @@ A gym management web application built with **ASP.NET Core 8 MVC**, **Entity Fra
 | Authentication | ASP.NET Core Identity |
 | Logging | Serilog (Console + rolling file sinks, request logging) |
 | Background Jobs | Hangfire (SQL Server storage, recurring jobs, admin dashboard) |
+| Real-Time | SignalR (receive-only admin hub, live dashboard refresh, toast notifications) |
 | Email | MailKit (SMTP with STARTTLS) |
 | Frontend | Razor views, Bootstrap 5, Bootstrap Icons, jQuery Validation |
 | Fonts | Lexend & Manrope (Google Fonts) |
@@ -45,13 +47,13 @@ GymManagementSystem.sln
 ├── GymSystem.Models      # Entities and DTOs
 ├── GymSystem.DAL         # EF Core DbContext, migrations, repositories, Unit of Work, DbSeeder
 ├── GymSystem.BLL         # Business logic services and service interfaces
-└── GymSystem.Web         # MVC controllers, views, view models, photo service, configuration
+└── GymSystem.Web         # MVC controllers, views, view models, hub/adapters, configuration
 ```
 
 - **Models** contains only domain entities and data-transfer objects.
 - **DAL** owns persistence: `AppDbContext`, migrations, generic and specialized repositories, and the Unit of Work.
-- **BLL** contains service interfaces and implementations with all business rules (subscription expiry, pagination, validation helpers). It also defines delivery-agnostic ports such as `IEmailService`, without depending on MailKit, Hangfire, or ASP.NET Core.
-- **Web** is the presentation layer and composition root: controllers depend on BLL interfaces, views use dedicated view models, technical adapters live under `Infrastructure/` (mail, photos), and `Program.cs` wires up DI, Identity, Serilog, Hangfire, and startup migration/seeding.
+- **BLL** contains service interfaces and implementations with all business rules (subscription expiry, pagination, validation helpers). It also defines delivery-agnostic ports such as `IEmailService` and `IRealtimeNotifier`, without depending on MailKit, Hangfire, SignalR, or ASP.NET Core.
+- **Web** is the presentation layer and composition root: controllers depend on BLL interfaces, views use dedicated view models, technical adapters live under `Infrastructure/` (mail, photos, real-time) plus the SignalR `DashboardHub`, and `Program.cs` wires up DI, Identity, Serilog, Hangfire, SignalR, and startup migration/seeding.
 
 ---
 
@@ -69,19 +71,21 @@ GymSystem.DAL/
 └── UnitOfWork/           # IUnitOfWork and implementation
 
 GymSystem.BLL/
-└── Services/             # Business service interfaces (incl. IEmailService) and implementations
+└── Services/             # Business service interfaces (incl. IEmailService, IRealtimeNotifier) and implementations
 
 GymSystem.Web/
 ├── Controllers/          # Account, Dashboard, Members, Trainers, Classes, Attendance, Subscriptions, Home
+├── Hubs/                 # DashboardHub (receive-only SignalR hub, Admin-only)
 ├── ViewModels/           # Form, list, and page view models
-├── Views/                # Razor views (Shared/_Layout, Account/Login, feature folders)
+├── Views/                # Razor views (Shared/_Layout, Account/Login, Dashboard/Index + _DashboardContent partial, ...)
 ├── BackgroundJobs/       # Hangfire recurring jobs (expire overdue subscriptions, expiry reminders)
 ├── Configuration/        # Strongly-typed adapter settings (BackgroundJobSettings, EmailSettings)
 ├── Infrastructure/
 │   ├── Email/            # SmtpEmailService (MailKit implementation of BLL IEmailService)
-│   └── Photos/           # IPhotoService, PhotoService (wwwroot file storage)
+│   ├── Photos/           # IPhotoService, PhotoService (wwwroot file storage)
+│   └── RealTime/         # SignalRRealtimeNotifier (SignalR implementation of BLL IRealtimeNotifier)
 ├── Security/             # Admin-only Hangfire Dashboard authorization filter
-├── wwwroot/              # CSS, JS, local Bootstrap/jQuery, uploaded images
+├── wwwroot/              # CSS, JS (incl. realtime.js), local Bootstrap/jQuery/SignalR client, uploaded images
 ├── logs/                 # Daily rolling log files (generated at runtime, git-ignored)
 ├── Program.cs            # DI, Identity, Serilog, Hangfire + request logging, migrate + seed on startup
 ├── appsettings.json      # Base configuration (LocalDB connection, Serilog, Hangfire, EmailSettings, SeedDemoData = false)
@@ -218,6 +222,42 @@ In production/staging, use environment variables instead: `EmailSettings__Enable
 
 ---
 
+## Real-Time Updates (SignalR)
+
+SignalR keeps every admin page connected to a receive-only hub at **`/hubs/dashboard`** (`[Authorize(Roles = "Admin")]`). Clients only listen for server events; the hub exposes no callable methods. The bundled `@microsoft/signalr` 8.x browser client is stored locally under `GymSystem.Web/wwwroot/lib/signalr`, so no CDN is required.
+
+### Layering
+
+- The BLL defines the **`IRealtimeNotifier`** port (`NotifyDashboardUpdatedAsync`, `NotifyAttendanceChangedAsync`) and uses it from `MemberService`, `SubscriptionService`, `GymClassService`, and `AttendanceService` only after a successful database save.
+- The Web layer implements it in **`Infrastructure/RealTime/SignalRRealtimeNotifier`** using `IHubContext<DashboardHub>`, catching and logging broadcast failures so real-time delivery never breaks the underlying business operation.
+- `ExpireOverdueSubscriptionsAsync` also notifies when overdue subscriptions are expired, so the scheduled Hangfire job updates open dashboards automatically.
+
+### Server Events
+
+| Event | Payload | Raised when |
+|-------|---------|-------------|
+| `DashboardUpdated` | none | Member created/updated/deleted, subscription assigned or expired (incl. Hangfire expiry job), class created/deleted |
+| `AttendanceChanged` | `AttendanceRealtimeEventDto`: `attendanceId`, `memberId`, `memberName`, `timestamp`, `isCheckOut`, `durationMinutes` | Member checks in or checks out |
+
+### Client Behaviour
+
+- The SignalR connection is opened for **admins on every page** via `Shared/_Layout.cshtml`; `wwwroot/js/realtime.js` drives it.
+- When the **Dashboard** is open, changes trigger a debounced background `GET /Dashboard/Refresh` returning the `_DashboardContent` partial, which replaces `#dashboardContent` without a full page reload. Check-out confirmation is delegated, so it keeps working on refreshed markup.
+- Check-in/out events show Bootstrap **toasts** (member name is inserted with `textContent` to prevent HTML injection) with an icon and duration for check-outs.
+- A status badge on the Dashboard shows **Live / Connecting / Reconnecting / Offline**. The client uses `withAutomaticReconnect`, automatic retries after failure, refreshes after reconnect or tab visibility change, and reloads the page if a refresh request is redirected (e.g. expired session).
+- `DashboardController` is restricted to the `Admin` role, matching the hub authorization.
+
+### Try It Live
+
+1. Sign in as the demo admin and open **Dashboard** in one browser tab.
+2. Open **Attendance → Check In** (or Members/Classes/Subscriptions) in a second tab using the same account.
+3. Check a member in or out: a toast appears immediately and the dashboard KPIs/activity list update without reloading.
+4. Add or delete a member/class, assign a subscription, or trigger `expire-overdue-subscriptions` from `/hangfire`: the dashboard refreshes automatically.
+
+> For multi-server scale-out, configure a SignalR backplane (e.g. Redis or Azure SignalR) so events reach clients connected to other instances.
+
+---
+
 ## Screenshots
 
 ### Dashboard
@@ -247,6 +287,6 @@ In production/staging, use environment variables instead: `EmailSettings__Enable
 
 ## Future Improvements
 
-- Real-time dashboard updates and live check-in notifications using SignalR
+- SignalR backplane (Redis/Azure SignalR) for multi-server scale-out
 - Expanded role-based workflows (Admin, Receptionist, Trainer) with dedicated views
 - Attendance and subscription reports export (CSV/PDF)

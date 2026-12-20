@@ -5,8 +5,10 @@ using GymSystem.DAL.UnitOfWork.Implementations;
 using GymSystem.DAL.UnitOfWork.Interfaces;
 using GymSystem.Web.BackgroundJobs;
 using GymSystem.Web.Configuration;
+using GymSystem.Web.Hubs;
 using GymSystem.Web.Infrastructure.Email;
 using GymSystem.Web.Infrastructure.Photos;
+using GymSystem.Web.Infrastructure.RealTime;
 using GymSystem.Web.Security;
 using Hangfire;
 using Hangfire.Dashboard;
@@ -41,6 +43,7 @@ namespace GymSystem.Web
 
                 // Add services to the container.
                 builder.Services.AddControllersWithViews();
+                builder.Services.AddSignalR();
 
                 // DataBase
                 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -69,6 +72,31 @@ namespace GymSystem.Web
                     options.ExpireTimeSpan = TimeSpan.FromHours(8);
                     options.Cookie.HttpOnly = true;
                     options.Cookie.SameSite = SameSiteMode.Lax;
+
+                    // SignalR clients expect 401/403 instead of an HTML login redirect.
+                    options.Events.OnRedirectToLogin = context =>
+                    {
+                        if (context.Request.Path.StartsWithSegments("/hubs"))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                            return Task.CompletedTask;
+                        }
+
+                        context.Response.Redirect(context.RedirectUri);
+                        return Task.CompletedTask;
+                    };
+
+                    options.Events.OnRedirectToAccessDenied = context =>
+                    {
+                        if (context.Request.Path.StartsWithSegments("/hubs"))
+                        {
+                            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                            return Task.CompletedTask;
+                        }
+
+                        context.Response.Redirect(context.RedirectUri);
+                        return Task.CompletedTask;
+                    };
                 });
 
                 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
@@ -79,6 +107,7 @@ namespace GymSystem.Web
                 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
                 builder.Services.AddScoped<IDashboardService, DashboardService>();
                 builder.Services.AddScoped<IPhotoService, PhotoService>();
+                builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
 
                 // Background jobs & email
                 builder.Services.Configure<BackgroundJobSettings>(builder.Configuration.GetSection("BackgroundJobs"));
@@ -186,6 +215,8 @@ namespace GymSystem.Web
                     Authorization = new[] { new HangfireAdminAuthorizationFilter() },
                     DashboardTitle = "Gym Management - Background Jobs"
                 });
+
+                app.MapHub<DashboardHub>("/hubs/dashboard");
 
                 app.MapControllerRoute(
                     name: "default",

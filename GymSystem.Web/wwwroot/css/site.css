@@ -433,3 +433,97 @@ select.form-select {
         padding: 0 20px 20px 20px;
     }
 }
+
+/* Real-Time Updates (SignalR) */
+.realtime-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 50px;
+    background-color: var(--surface-lowest);
+    color: var(--text-main);
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    box-shadow: 0 6px 16px rgba(28, 27, 27, 0.04);
+}
+
+.realtime-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #9ca3af;
+    flex-shrink: 0;
+}
+
+.realtime-status--live .realtime-status-dot {
+    background-color: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
+}
+
+.realtime-status--connecting .realtime-status-dot {
+    background-color: #9ca3af;
+    animation: realtime-pulse 1s ease-in-out infinite;
+}
+
+.realtime-status--reconnecting .realtime-status-dot {
+    background-color: #d97706;
+    animation: realtime-pulse 1s ease-in-out infinite;
+}
+
+.realtime-status--offline .realtime-status-dot {
+    background-color: #dc2626;
+}
+
+@keyframes realtime-pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.35;
+    }
+}
+
+.realtime-toast-container {
+    z-index: 1080;
+}
+
+.realtime-toast {
+    border-radius: 0.9rem;
+    overflow: hidden;
+    background-color: var(--surface-lowest);
+    box-shadow: 0 18px 36px rgba(28, 27, 27, 0.12);
+}
+
+.realtime-toast-body {
+    padding: 0.85rem 1rem;
+    border-left: 4px solid var(--primary);
+    color: var(--text-main);
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.realtime-toast-icon {
+    font-size: 1.05rem;
+    flex-shrink: 0;
+}
+
+.realtime-toast--in {
+    border-left-color: #16a34a;
+}
+
+.realtime-toast--in .realtime-toast-icon {
+    color: #16a34a;
+}
+
+.realtime-toast--out {
+    border-left-color: var(--primary);
+}
+
+.realtime-toast--out .realtime-toast-icon {
+    color: var(--primary);
+}

@@ -1,11 +1,12 @@
 ﻿using GymSystem.BLL.Services.Interfaces;
+using GymSystem.Models.DTOs;
 using GymSystem.Web.ViewModels.Dashboard;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GymSystem.Web.Controllers
 {
-    [Authorize]
+    [Authorize(Roles = "Admin")]
     public class DashboardController : Controller
     {
         private readonly IDashboardService _dashboardService;
@@ -18,9 +19,19 @@ namespace GymSystem.Web.Controllers
         public async Task<IActionResult> Index()
         {
             var dto = await _dashboardService.GetDashboardDataAsync();
+            return View(BuildViewModel(dto));
+        }
 
-            
-            var viewModel = new DashboardViewModel
+        [HttpGet]
+        public async Task<IActionResult> Refresh()
+        {
+            var dto = await _dashboardService.GetDashboardDataAsync();
+            return PartialView("_DashboardContent", BuildViewModel(dto));
+        }
+
+        private static DashboardViewModel BuildViewModel(DashboardDto dto)
+        {
+            return new DashboardViewModel
             {
                 TotalMembers = dto.TotalMembers,
                 ActiveSubscriptions = dto.ActiveSubscriptions,
@@ -43,8 +54,6 @@ namespace GymSystem.Web.Controllers
                     CheckOutTime = a.CheckOutTime
                 })
             };
-
-            return View(viewModel);
         }
     }
 }
