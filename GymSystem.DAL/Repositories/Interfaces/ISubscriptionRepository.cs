@@ -9,5 +9,6 @@ namespace GymSystem.DAL.Repositories.Interfaces
         Task<Subscription?> GetActiveSubscriptionAsync(int memberId);
         Task<IEnumerable<Subscription>> GetExpiringSoonAsync(int daysAhead);
         Task<IEnumerable<Subscription>> GetByMemberAsync(int memberId);
+        Task<int> MarkOverdueAsExpiredAsync(DateTime today);
     }
 }

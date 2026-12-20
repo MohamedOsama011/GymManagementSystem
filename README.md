@@ -15,7 +15,8 @@ A gym management web application built with **ASP.NET Core 8 MVC**, **Entity Fra
 - **Authentication & Authorization** — ASP.NET Core Identity with role-based access (`Admin`), lockout after repeated failed sign-ins, and role-aware sidebar navigation.
 - **Photo Uploads** — JPG, PNG, and WebP uploads validated by file signature (magic bytes), size limit (2 MB), and safe deletion restricted to `wwwroot`.
 - **Automatic migration & seeding** — pending EF Core migrations are applied on startup, followed by roles, the admin account, lookup data, and optional demo data.
-- **Structured Logging** — Serilog writes readable console logs and daily rolling log files (`logs/gym-YYYYMMDD.log`, kept for 14 days), with enriched HTTP request logs (method, path, status code, elapsed time, authenticated user), structured business-event logs, and configurable levels.
+- **Structured Logging** - Serilog writes readable console logs and daily rolling log files (`logs/gym-YYYYMMDD.log`, kept for 14 days), with enriched HTTP request logs (method, path, status code, elapsed time, authenticated user), structured business-event logs, and configurable levels.
+- **Background Jobs & Email Notifications** - Hangfire runs recurring jobs on SQL Server storage: one automatically marks overdue subscriptions as `Expired`, and another finds subscriptions expiring soon and sends renewal reminder emails through SMTP (MailKit). Both jobs retry automatically on failure, and the Hangfire Dashboard is available to admins at `/hangfire`.
 
 ---
 
@@ -28,6 +29,8 @@ A gym management web application built with **ASP.NET Core 8 MVC**, **Entity Fra
 | Database | SQL Server (LocalDB / SQL Server Express) |
 | Authentication | ASP.NET Core Identity |
 | Logging | Serilog (Console + rolling file sinks, request logging) |
+| Background Jobs | Hangfire (SQL Server storage, recurring jobs, admin dashboard) |
+| Email | MailKit (SMTP with STARTTLS) |
 | Frontend | Razor views, Bootstrap 5, Bootstrap Icons, jQuery Validation |
 | Fonts | Lexend & Manrope (Google Fonts) |
 
@@ -48,7 +51,7 @@ GymManagementSystem.sln
 - **Models** contains only domain entities and data-transfer objects.
 - **DAL** owns persistence: `AppDbContext`, migrations, generic and specialized repositories, and the Unit of Work.
 - **BLL** contains service interfaces and implementations with all business rules (subscription expiry, pagination, validation helpers).
-- **Web** is the presentation layer: controllers depend on BLL interfaces, views use dedicated view models, and `Program.cs` wires up DI, Identity, Serilog, and startup migration/seeding.
+- **Web** is the presentation layer: controllers depend on BLL interfaces, views use dedicated view models, and `Program.cs` wires up DI, Identity, Serilog, Hangfire, and startup migration/seeding.
 
 ---
 
@@ -72,11 +75,14 @@ GymSystem.Web/
 ├── Controllers/          # Account, Dashboard, Members, Trainers, Classes, Attendance, Subscriptions, Home
 ├── ViewModels/           # Form, list, and page view models
 ├── Views/                # Razor views (Shared/_Layout, Account/Login, feature folders)
-├── Services/             # PhotoService
+├── BackgroundJobs/       # Hangfire recurring jobs (expire overdue subscriptions, expiry reminders)
+├── Configuration/        # Strongly-typed settings (BackgroundJobSettings, EmailSettings)
+├── Hangfire/             # Admin-only Hangfire Dashboard authorization filter
+├── Services/             # PhotoService, SmtpEmailService (MailKit)
 ├── wwwroot/              # CSS, JS, local Bootstrap/jQuery, uploaded images
 ├── logs/                 # Daily rolling log files (generated at runtime, git-ignored)
-├── Program.cs            # DI, Identity, Serilog + request logging, migrate + seed on startup
-├── appsettings.json      # Base configuration (LocalDB connection, Serilog, SeedDemoData = false)
+├── Program.cs            # DI, Identity, Serilog, Hangfire + request logging, migrate + seed on startup
+├── appsettings.json      # Base configuration (LocalDB connection, Serilog, Hangfire, EmailSettings, SeedDemoData = false)
 └── appsettings.Development.json  # Development admin credentials + demo seeding
 ```
 
@@ -160,6 +166,13 @@ Set `SeedDemoData` to `false` (or leave it unset in `appsettings.json`) to start
 | `SeedAdmin:Email` / `SeedAdmin:Password` | Admin account created on first run | Not set in base; demo creds in Development |
 | `SeedDemoData` | Seed sample gym data when database is empty | `false` (`true` in Development) |
 | `Serilog` | Log levels, sinks, templates, and rolling-file retention | Console + daily rolling file `logs/gym-.log` |
+| `BackgroundJobs:ExpireOverdueCron` | Cron schedule for expiring overdue subscriptions | `5 0 * * *` (daily 00:05) |
+| `BackgroundJobs:ReminderCron` | Cron schedule for subscription expiry reminders | `0 8 * * *` (daily 08:00) |
+| `BackgroundJobs:ReminderDaysAhead` | How many days ahead counts as "expiring soon" | `3` |
+| `EmailSettings:Enabled` | Turns real SMTP delivery on/off; when `false`, reminders are only logged | `false` |
+| `EmailSettings:Host` / `Port` / `UseStartTls` | SMTP server settings | empty / `587` / `true` |
+| `EmailSettings:UserName` / `Password` | SMTP credentials (set via user secrets or environment variables) | empty |
+| `EmailSettings:FromEmail` / `FromName` | Sender address and display name | empty / `Gym Management` |
 
 ---
 
@@ -172,6 +185,33 @@ Logging is configured through Serilog in `GymSystem.Web/appsettings.json`:
 - **Request logging** — every MVC request logs method, path, status code, elapsed time, host, scheme, and the authenticated user when signed in. Static files are served before the middleware and are not logged; requests taking longer than 500 ms or returning 5xx are logged at Warning/Error.
 - **Business events** — key actions such as creating/updating/deleting members, assigning subscriptions, attendance check-in/check-out, rejected photo uploads, and account lockouts are logged with structured properties (e.g. `MemberId`, `SubscriptionId`, `AttendanceId`).
 - **Levels** — `Microsoft` logs are filtered at `Warning` (with host lifetime messages at `Information`), and EF Core SQL command logs at `Warning` to keep output focused.
+
+---
+
+## Background Jobs & Email
+
+Hangfire is configured in `Program.cs` with **SQL Server storage in the same database** as the application. Its own tables are created automatically in a separate `HangFire` schema the first time the app starts, so no extra database or setup is required.
+
+| Recurring Job ID | Schedule (default) | What it does |
+|------------------|--------------------|--------------|
+| `expire-overdue-subscriptions` | `5 0 * * *` (daily 00:05) | Marks every `Active` subscription whose `EndDate` is before today as `Expired` using a single `ExecuteUpdateAsync` statement. Idempotent: running it again updates 0 rows. |
+| `subscription-expiry-reminders` | `0 8 * * *` (daily 08:00) | Finds active subscriptions ending within `ReminderDaysAhead` days and sends each member an HTML reminder email via MailKit/SMTP. A failure for one member is logged and does not stop the rest of the batch; when SMTP is disabled, each reminder is logged instead. |
+
+- **Retries** - both jobs use `[AutomaticRetry(Attempts = 3)]` so transient failures (database/network hiccups) are retried by Hangfire.
+- **Dashboard** - the Hangfire Dashboard is served at `/hangfire` and protected by a custom authorization filter: only authenticated users in the `Admin` role can open it. Admins also get a **Background Jobs** link in the sidebar.
+- **Schedule changes** - edit `BackgroundJobs:ExpireOverdueCron` / `BackgroundJobs:ReminderCron` / `BackgroundJobs:ReminderDaysAhead`. Recurring jobs are registered with `AddOrUpdate`, so changing config and restarting updates the schedules without duplicates.
+- **SMTP configuration** - `EmailSettings` is disabled by default (`Enabled: false`) so the app runs without an email server. To enable real delivery, keep credentials out of source control:
+
+```bash
+dotnet user-secrets set "EmailSettings:Enabled" "true" --project GymSystem.Web
+dotnet user-secrets set "EmailSettings:Host" "smtp.gmail.com" --project GymSystem.Web
+dotnet user-secrets set "EmailSettings:Port" "587" --project GymSystem.Web
+dotnet user-secrets set "EmailSettings:UserName" "you@gmail.com" --project GymSystem.Web
+dotnet user-secrets set "EmailSettings:Password" "your-app-password" --project GymSystem.Web
+dotnet user-secrets set "EmailSettings:FromEmail" "you@gmail.com" --project GymSystem.Web
+```
+
+In production/staging, use environment variables instead: `EmailSettings__Enabled`, `EmailSettings__Host`, `EmailSettings__Password`, etc.
 
 ---
 
@@ -204,8 +244,6 @@ Logging is configured through Serilog in `GymSystem.Web/appsettings.json`:
 
 ## Future Improvements
 
-- Background jobs with Hangfire for subscription expiry processing and renewal reminders
 - Real-time dashboard updates and live check-in notifications using SignalR
 - Expanded role-based workflows (Admin, Receptionist, Trainer) with dedicated views
-- Email notifications for upcoming subscription expiry
 - Attendance and subscription reports export (CSV/PDF)

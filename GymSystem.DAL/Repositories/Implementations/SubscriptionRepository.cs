@@ -66,5 +66,10 @@ namespace GymSystem.DAL.Repositories.Implementations
                 .Where(s => s.MemberId == memberId)
                 .OrderByDescending(s => s.StartDate)
                 .ToListAsync();
+
+        public Task<int> MarkOverdueAsExpiredAsync(DateTime today)
+            => _dbSet
+                .Where(s => s.Status == "Active" && s.EndDate.Date < today)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.Status, "Expired"));
     }
 }

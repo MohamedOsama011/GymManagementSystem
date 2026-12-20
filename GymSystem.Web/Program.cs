@@ -3,9 +3,16 @@ using GymSystem.BLL.Services.Interfaces;
 using GymSystem.DAL.Data;
 using GymSystem.DAL.UnitOfWork.Implementations;
 using GymSystem.DAL.UnitOfWork.Interfaces;
+using GymSystem.Web.BackgroundJobs;
+using GymSystem.Web.Configuration;
+using GymSystem.Web.Hangfire;
 using GymSystem.Web.Services;
+using Hangfire;
+using Hangfire.Dashboard;
+using Hangfire.SqlServer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Serilog;
 using Serilog.Events;
 
@@ -23,6 +30,9 @@ namespace GymSystem.Web
             {
                 var builder = WebApplication.CreateBuilder(args);
 
+                var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+                    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+
                 builder.Host.UseSerilog((context, services, configuration) => configuration
                     .ReadFrom.Configuration(context.Configuration)
                     .ReadFrom.Services(services)
@@ -33,7 +43,7 @@ namespace GymSystem.Web
 
                 // DataBase
                 builder.Services.AddDbContext<AppDbContext>(options =>
-                    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+                    options.UseSqlServer(connectionString));
 
                 // Identity
                 builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
@@ -69,7 +79,60 @@ namespace GymSystem.Web
                 builder.Services.AddScoped<IDashboardService, DashboardService>();
                 builder.Services.AddScoped<IPhotoService, PhotoService>();
 
+                // Background jobs & email
+                builder.Services.Configure<BackgroundJobSettings>(builder.Configuration.GetSection("BackgroundJobs"));
+                builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
+                builder.Services.AddScoped<IEmailService, SmtpEmailService>();
+                builder.Services.AddScoped<ExpireOverdueSubscriptionsJob>();
+                builder.Services.AddScoped<SubscriptionExpiryReminderJob>();
+
+                builder.Services.AddHangfire(config => config
+                    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+                    .UseSimpleAssemblyNameTypeSerializer()
+                    .UseRecommendedSerializerSettings()
+                    .UseSqlServerStorage(connectionString, new SqlServerStorageOptions
+                    {
+                        CommandBatchMaxTimeout = TimeSpan.FromMinutes(5),
+                        SlidingInvisibilityTimeout = TimeSpan.FromMinutes(5),
+                        QueuePollInterval = TimeSpan.FromSeconds(15),
+                        UseRecommendedIsolationLevel = true,
+                        DisableGlobalLocks = true
+                    }));
+                builder.Services.AddHangfireServer();
+
                 var app = builder.Build();
+
+                // Apply pending migrations and seed the database on startup.
+                // This runs before Hangfire initializes its storage (which requires the database to exist).
+                using (var scope = app.Services.CreateScope())
+                {
+                    var services = scope.ServiceProvider;
+                    var logger = services.GetRequiredService<ILogger<Program>>();
+
+                    try
+                    {
+                        var context = services.GetRequiredService<AppDbContext>();
+                        await context.Database.MigrateAsync();
+
+                        var userManager = services.GetRequiredService<UserManager<IdentityUser>>();
+                        var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
+                        var seedSection = builder.Configuration.GetSection("SeedAdmin");
+
+                        await DbSeeder.SeedAsync(
+                            context,
+                            userManager,
+                            roleManager,
+                            seedSection["Email"],
+                            seedSection["Password"],
+                            builder.Configuration.GetValue<bool>("SeedDemoData"),
+                            logger);
+                    }
+                    catch (Exception ex)
+                    {
+                        logger.LogError(ex, "An error occurred while migrating or seeding the database.");
+                        throw;
+                    }
+                }
 
                 // Configure the HTTP request pipeline.
                 if (!app.Environment.IsDevelopment())
@@ -117,39 +180,46 @@ namespace GymSystem.Web
                 app.UseAuthentication();
                 app.UseAuthorization();
 
+                app.UseHangfireDashboard("/hangfire", new DashboardOptions
+                {
+                    Authorization = new[] { new HangfireAdminAuthorizationFilter() },
+                    DashboardTitle = "Gym Management - Background Jobs"
+                });
+
                 app.MapControllerRoute(
                     name: "default",
                     pattern: "{controller=Home}/{action=Index}/{id?}");
 
-                // Apply pending migrations and seed the database on startup.
+                // Register (or update) recurring Hangfire jobs. AddOrUpdate is idempotent across restarts.
                 using (var scope = app.Services.CreateScope())
                 {
                     var services = scope.ServiceProvider;
                     var logger = services.GetRequiredService<ILogger<Program>>();
-
-                    try
+                    var jobSettings = services.GetRequiredService<IOptions<BackgroundJobSettings>>().Value;
+                    var recurringJobManager = services.GetRequiredService<IRecurringJobManager>();
+                    var recurringJobOptions = new RecurringJobOptions
                     {
-                        var context = services.GetRequiredService<AppDbContext>();
-                        await context.Database.MigrateAsync();
+                        TimeZone = TimeZoneInfo.Local
+                    };
 
-                        var userManager = services.GetRequiredService<UserManager<IdentityUser>>();
-                        var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
-                        var seedSection = builder.Configuration.GetSection("SeedAdmin");
+                    recurringJobManager.AddOrUpdate<ExpireOverdueSubscriptionsJob>(
+                        "expire-overdue-subscriptions",
+                        job => job.ExecuteAsync(),
+                        jobSettings.ExpireOverdueCron,
+                        recurringJobOptions);
 
-                        await DbSeeder.SeedAsync(
-                            context,
-                            userManager,
-                            roleManager,
-                            seedSection["Email"],
-                            seedSection["Password"],
-                            builder.Configuration.GetValue<bool>("SeedDemoData"),
-                            logger);
-                    }
-                    catch (Exception ex)
-                    {
-                        logger.LogError(ex, "An error occurred while migrating or seeding the database.");
-                        throw;
-                    }
+                    recurringJobManager.AddOrUpdate<SubscriptionExpiryReminderJob>(
+                        "subscription-expiry-reminders",
+                        job => job.ExecuteAsync(),
+                        jobSettings.ReminderCron,
+                        recurringJobOptions);
+
+                    logger.LogInformation(
+                        "Registered Hangfire recurring jobs: {ExpireJob} ({ExpireCron}), {ReminderJob} ({ReminderCron})",
+                        "expire-overdue-subscriptions",
+                        jobSettings.ExpireOverdueCron,
+                        "subscription-expiry-reminders",
+                        jobSettings.ReminderCron);
                 }
 
                 await app.RunAsync();

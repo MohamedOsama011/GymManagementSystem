@@ -125,6 +125,13 @@ namespace GymSystem.BLL.Services.Implementations
             return subscriptions.Select(MapToDto);
         }
 
+        public async Task<int> ExpireOverdueSubscriptionsAsync()
+        {
+            var expiredCount = await _uow.Subscriptions.MarkOverdueAsExpiredAsync(DateTime.Today);
+            _logger.LogInformation("Expired {ExpiredCount} overdue subscription(s)", expiredCount);
+            return expiredCount;
+        }
+
         private static bool IsActive(Subscription subscription)
             => subscription.Status == "Active" && subscription.EndDate.Date >= DateTime.Today;
 
@@ -134,6 +141,7 @@ namespace GymSystem.BLL.Services.Implementations
                 Id = subscription.Id,
                 MemberId = subscription.MemberId,
                 MemberName = subscription.Member?.FullName ?? string.Empty,
+                MemberEmail = subscription.Member?.Email ?? string.Empty,
                 PlanId = subscription.PlanId,
                 PlanName = subscription.Plan?.Name ?? string.Empty,
                 PlanPrice = subscription.Plan?.Price ?? 0m,
