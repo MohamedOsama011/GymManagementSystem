@@ -1,10 +1,11 @@
+using GymSystem.BLL.Services.Interfaces;
 using GymSystem.Web.Configuration;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Options;
 using MimeKit;
 
-namespace GymSystem.Web.Services
+namespace GymSystem.Web.Infrastructure.Email
 {
     public class SmtpEmailService : IEmailService
     {

@@ -1,6 +1,6 @@
 using GymSystem.BLL.Services.Interfaces;
 using GymSystem.Models.DTOs;
-using GymSystem.Web.Services;
+using GymSystem.Web.Infrastructure.Photos;
 using GymSystem.Web.ViewModels.Trainers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

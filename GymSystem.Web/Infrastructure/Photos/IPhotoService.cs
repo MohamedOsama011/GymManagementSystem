@@ -1,4 +1,4 @@
-﻿namespace GymSystem.Web.Services
+﻿namespace GymSystem.Web.Infrastructure.Photos
 {
     public interface IPhotoService
     {

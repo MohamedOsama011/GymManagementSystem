@@ -1,4 +1,4 @@
-namespace GymSystem.Web.Services
+namespace GymSystem.BLL.Services.Interfaces
 {
     public interface IEmailService
     {

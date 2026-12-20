@@ -1,6 +1,5 @@
 using GymSystem.BLL.Services.Interfaces;
 using GymSystem.Web.Configuration;
-using GymSystem.Web.Services;
 using Hangfire;
 using Microsoft.Extensions.Options;
 
@@ -29,7 +28,7 @@ namespace GymSystem.Web.BackgroundJobs
         public async Task ExecuteAsync()
         {
             var daysAhead = Math.Max(1, _settings.ReminderDaysAhead);
-            var expiring = (await _subscriptionService.GetExpiringSoonAsync(daysAhead)).ToList();
+            var expiring = (await _subscriptionService.GetExpiringForRemindersAsync(daysAhead)).ToList();
 
             if (expiring.Count == 0)
             {

@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 
-namespace GymSystem.Web.Services
+namespace GymSystem.Web.Infrastructure.Photos
 {
     public class PhotoService : IPhotoService
     {

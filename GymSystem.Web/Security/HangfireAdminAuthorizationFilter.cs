@@ -1,7 +1,7 @@
 using Hangfire;
 using Hangfire.Dashboard;
 
-namespace GymSystem.Web.Hangfire
+namespace GymSystem.Web.Security
 {
     public class HangfireAdminAuthorizationFilter : IDashboardAuthorizationFilter
     {

@@ -50,8 +50,8 @@ GymManagementSystem.sln
 
 - **Models** contains only domain entities and data-transfer objects.
 - **DAL** owns persistence: `AppDbContext`, migrations, generic and specialized repositories, and the Unit of Work.
-- **BLL** contains service interfaces and implementations with all business rules (subscription expiry, pagination, validation helpers).
-- **Web** is the presentation layer: controllers depend on BLL interfaces, views use dedicated view models, and `Program.cs` wires up DI, Identity, Serilog, Hangfire, and startup migration/seeding.
+- **BLL** contains service interfaces and implementations with all business rules (subscription expiry, pagination, validation helpers). It also defines delivery-agnostic ports such as `IEmailService`, without depending on MailKit, Hangfire, or ASP.NET Core.
+- **Web** is the presentation layer and composition root: controllers depend on BLL interfaces, views use dedicated view models, technical adapters live under `Infrastructure/` (mail, photos), and `Program.cs` wires up DI, Identity, Serilog, Hangfire, and startup migration/seeding.
 
 ---
 
@@ -69,16 +69,18 @@ GymSystem.DAL/
 └── UnitOfWork/           # IUnitOfWork and implementation
 
 GymSystem.BLL/
-└── Services/             # Interfaces and implementations for each feature
+└── Services/             # Business service interfaces (incl. IEmailService) and implementations
 
 GymSystem.Web/
 ├── Controllers/          # Account, Dashboard, Members, Trainers, Classes, Attendance, Subscriptions, Home
 ├── ViewModels/           # Form, list, and page view models
 ├── Views/                # Razor views (Shared/_Layout, Account/Login, feature folders)
 ├── BackgroundJobs/       # Hangfire recurring jobs (expire overdue subscriptions, expiry reminders)
-├── Configuration/        # Strongly-typed settings (BackgroundJobSettings, EmailSettings)
-├── Hangfire/             # Admin-only Hangfire Dashboard authorization filter
-├── Services/             # PhotoService, SmtpEmailService (MailKit)
+├── Configuration/        # Strongly-typed adapter settings (BackgroundJobSettings, EmailSettings)
+├── Infrastructure/
+│   ├── Email/            # SmtpEmailService (MailKit implementation of BLL IEmailService)
+│   └── Photos/           # IPhotoService, PhotoService (wwwroot file storage)
+├── Security/             # Admin-only Hangfire Dashboard authorization filter
 ├── wwwroot/              # CSS, JS, local Bootstrap/jQuery, uploaded images
 ├── logs/                 # Daily rolling log files (generated at runtime, git-ignored)
 ├── Program.cs            # DI, Identity, Serilog, Hangfire + request logging, migrate + seed on startup
@@ -198,6 +200,7 @@ Hangfire is configured in `Program.cs` with **SQL Server storage in the same dat
 | `subscription-expiry-reminders` | `0 8 * * *` (daily 08:00) | Finds active subscriptions ending within `ReminderDaysAhead` days and sends each member an HTML reminder email via MailKit/SMTP. A failure for one member is logged and does not stop the rest of the batch; when SMTP is disabled, each reminder is logged instead. |
 
 - **Retries** - both jobs use `[AutomaticRetry(Attempts = 3)]` so transient failures (database/network hiccups) are retried by Hangfire.
+- **Layering** - the BLL defines the `IEmailService` port (strings only, no MailKit dependency) and a dedicated `SubscriptionReminderDto`; the Web layer implements the port in `Infrastructure/Email/SmtpEmailService`, while jobs live in Web as entry points that call BLL services.
 - **Dashboard** - the Hangfire Dashboard is served at `/hangfire` and protected by a custom authorization filter: only authenticated users in the `Admin` role can open it. Admins also get a **Background Jobs** link in the sidebar.
 - **Schedule changes** - edit `BackgroundJobs:ExpireOverdueCron` / `BackgroundJobs:ReminderCron` / `BackgroundJobs:ReminderDaysAhead`. Recurring jobs are registered with `AddOrUpdate`, so changing config and restarting updates the schedules without duplicates.
 - **SMTP configuration** - `EmailSettings` is disabled by default (`Enabled: false`) so the app runs without an email server. To enable real delivery, keep credentials out of source control:

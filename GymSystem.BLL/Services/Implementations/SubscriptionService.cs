@@ -125,6 +125,21 @@ namespace GymSystem.BLL.Services.Implementations
             return subscriptions.Select(MapToDto);
         }
 
+        public async Task<IEnumerable<SubscriptionReminderDto>> GetExpiringForRemindersAsync(int daysAhead = 3)
+        {
+            var subscriptions = await _uow.Subscriptions.GetExpiringSoonAsync(daysAhead);
+
+            return subscriptions.Select(subscription => new SubscriptionReminderDto
+            {
+                SubscriptionId = subscription.Id,
+                MemberId = subscription.MemberId,
+                MemberName = subscription.Member?.FullName ?? string.Empty,
+                MemberEmail = subscription.Member?.Email ?? string.Empty,
+                PlanName = subscription.Plan?.Name ?? string.Empty,
+                EndDate = subscription.EndDate
+            });
+        }
+
         public async Task<int> ExpireOverdueSubscriptionsAsync()
         {
             var expiredCount = await _uow.Subscriptions.MarkOverdueAsExpiredAsync(DateTime.Today);
@@ -141,7 +156,6 @@ namespace GymSystem.BLL.Services.Implementations
                 Id = subscription.Id,
                 MemberId = subscription.MemberId,
                 MemberName = subscription.Member?.FullName ?? string.Empty,
-                MemberEmail = subscription.Member?.Email ?? string.Empty,
                 PlanId = subscription.PlanId,
                 PlanName = subscription.Plan?.Name ?? string.Empty,
                 PlanPrice = subscription.Plan?.Price ?? 0m,

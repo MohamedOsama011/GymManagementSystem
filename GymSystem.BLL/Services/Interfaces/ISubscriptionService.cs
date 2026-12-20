@@ -8,6 +8,7 @@ namespace GymSystem.BLL.Services.Interfaces
         Task<SubscriptionAssignDto?> GetAssignAsync(int memberId);
         Task AssignAsync(SubscriptionAssignRequestDto dto);
         Task<IEnumerable<SubscriptionDto>> GetExpiringSoonAsync(int daysAhead = 7);
+        Task<IEnumerable<SubscriptionReminderDto>> GetExpiringForRemindersAsync(int daysAhead = 3);
         Task<int> ExpireOverdueSubscriptionsAsync();
     }
 }
