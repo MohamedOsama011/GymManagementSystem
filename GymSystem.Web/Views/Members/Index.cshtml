@@ -184,41 +184,37 @@
                             <td>@item.Phone</td>
                             <td>@(item.TrainerName ?? "Not Assigned")</td>
                             <td>
-                                @if (item.ActivePlanName == "Premium")
+                                @if (!string.IsNullOrWhiteSpace(item.ActivePlanName))
                                 {
-                                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-2 fw-semibold">
-                                         @item.ActivePlanName
-                                    </span>
-                                }
-                                else if (item.ActivePlanName == "Day Pass")
-                                {
-                                    <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill px-3 py-2 fw-semibold">
-                                        @item.ActivePlanName
-                                    </span>
-                                }
-                                else if (item.ActivePlanName == "Standard")
-                                {
-                                    <span class="badge bg-info bg-opacity-10 text-info rounded-pill px-3 py-2 fw-semibold">
+                                    var planBadgeClass = item.ActivePlanName switch
+                                    {
+                                        "Premium" => "bg-primary text-primary",
+                                        "Day Pass" => "bg-secondary text-secondary",
+                                        "Standard" => "bg-info text-info",
+                                        "Annual" => "bg-success text-success",
+                                        _ => "bg-primary text-primary"
+                                    };
+                                    <span class="badge @planBadgeClass bg-opacity-10 rounded-pill px-3 py-2 fw-semibold">
                                         @item.ActivePlanName
                                     </span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill px-3 py-2 fw-semibold">
-                                        Inactive
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary rounded-pill px-3 py-2 fw-semibold">
+                                        No Plan
                                     </span>
                                 }
                             </td>
                             <td>
                                 @if (item.SubscriptionStatus == "Active")
                                 {
-                                    <span class=" badge bg-opacity-10 text-success px-3 py-2 fw-semibold">
+                                    <span class="badge bg-success bg-opacity-10 text-success px-3 py-2 fw-semibold">
                                         <i class="bi bi-check-circle-fill me-1"></i>Active
                                     </span>
                                 }
                                 else
                                 {
-                                    <span class="badge  bg-opacity-10 text-danger px-3 py-2 fw-semibold">
+                                    <span class="badge bg-danger bg-opacity-10 text-danger px-3 py-2 fw-semibold">
                                         <i class="bi bi-x-circle-fill me-1"></i>Inactive
                                     </span>
                                 }

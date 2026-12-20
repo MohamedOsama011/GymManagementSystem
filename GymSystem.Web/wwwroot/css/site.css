@@ -365,6 +365,11 @@ select.form-select {
         box-shadow: none !important;
     }
 
+/* Keep room for the leading icon inside login inputs */
+.login-input.ps-5 {
+    padding-left: 2.9rem !important;
+}
+
 .login-submit {
     border: none;
     border-radius: 12px;

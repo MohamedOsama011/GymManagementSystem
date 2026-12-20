@@ -161,7 +161,28 @@ Set `SeedDemoData` to `false` (or leave it unset in `appsettings.json`) to start
 
 ## Screenshots
 
-> Screenshots can be added here (Dashboard, Members, Trainers, Attendance). Run the app with demo data enabled, capture the pages, and save them under `docs/screenshots/`.
+### Dashboard
+![Dashboard](docs/screenshots/dashboard.png)
+
+### Sign in
+![Sign in](docs/screenshots/login.png)
+
+### Members
+![Members](docs/screenshots/members.png)
+
+### Trainers
+![Trainers](docs/screenshots/trainers.png)
+
+### Classes
+![Classes](docs/screenshots/classes.png)
+
+### Attendance
+![Attendance](docs/screenshots/attendance.png)
+
+### Subscriptions
+![Subscriptions](docs/screenshots/subscriptions.png)
+
+> The screenshots above were captured from the seeded demo data (`SeedDemoData: true` in the Development environment).
 
 ---
 
